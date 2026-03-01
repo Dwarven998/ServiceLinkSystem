@@ -307,7 +307,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                                     <option value="<?php echo $staff['id']; ?>" 
                                                             <?php echo ($ticket['assigned_to'] == $staff['id']) ? 'selected' : ''; ?>>
                                                         <?php echo htmlspecialchars($staff['name']); ?> 
-                                                        (<?php echo ucfirst(str_replace('_', ' ', $staff['role'])); ?>)
+                                                        (<?php echo getRoleDisplayName($staff['role']); ?>)
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>

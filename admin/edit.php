@@ -29,13 +29,12 @@ if (!canAccessTicket($pdo, $user_id, $user_role, $department_id, $ticket_id)) {
 $ticket = null;
 try {
     $stmt = $pdo->prepare("
-        SELECT t.*, sc.name as category_name, d.name as department_name,
+        SELECT t.*, sc.name as category_name, staff.user_type as assigned_user_type,
                CONCAT(requester.first_name, ' ', requester.last_name) as requester_name,
                requester.email as requester_email,
                CONCAT(staff.first_name, ' ', staff.last_name) as assigned_staff_name
         FROM tickets t 
         LEFT JOIN service_categories sc ON t.category_id = sc.id
-        LEFT JOIN departments d ON t.department_id = d.id
         LEFT JOIN users requester ON t.requester_id = requester.id
         LEFT JOIN users staff ON t.assigned_to = staff.id
         WHERE t.id = ?
@@ -145,13 +144,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             
             // Refresh ticket data
             $stmt = $pdo->prepare("
-                SELECT t.*, sc.name as category_name, d.name as department_name,
+                SELECT t.*, sc.name as category_name, staff.user_type as assigned_user_type,
                        CONCAT(requester.first_name, ' ', requester.last_name) as requester_name,
                        requester.email as requester_email,
                        CONCAT(staff.first_name, ' ', staff.last_name) as assigned_staff_name
                 FROM tickets t 
                 LEFT JOIN service_categories sc ON t.category_id = sc.id
-                LEFT JOIN departments d ON t.department_id = d.id
                 LEFT JOIN users requester ON t.requester_id = requester.id
                 LEFT JOIN users staff ON t.assigned_to = staff.id
                 WHERE t.id = ?
@@ -249,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                                     <option value="<?php echo $category['id']; ?>" 
                                                             <?php echo ($ticket['category_id'] == $category['id']) ? 'selected' : ''; ?>>
                                                         <?php echo htmlspecialchars($category['name']); ?> 
-                                                        (<?php echo htmlspecialchars($category['department_name']); ?>)
+                                                        <?php if (!empty($category['department_name'])) echo ' · ' . htmlspecialchars($category['department_name']); ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>
@@ -294,7 +292,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                                     <option value="<?php echo $staff['id']; ?>" 
                                                             <?php echo ($ticket['assigned_to'] == $staff['id']) ? 'selected' : ''; ?>>
                                                         <?php echo htmlspecialchars($staff['name']); ?> 
-                                                        (<?php echo ucfirst(str_replace('_', ' ', $staff['role'])); ?>)
+                                                        (<?php echo getRoleDisplayName($staff['role']); ?>)
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>
@@ -352,8 +350,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                 </div>
                                 
                                 <div class="mb-3">
-                                    <strong>Department:</strong><br>
-                                    <?php echo htmlspecialchars($ticket['department_name']); ?>
+                                    <strong>User Type:</strong><br>
+                                    <?php echo htmlspecialchars($ticket['assigned_user_type'] ?? 'Unassigned'); ?>
                                 </div>
                                 
                                 <div class="mb-3">

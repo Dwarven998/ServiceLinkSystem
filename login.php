@@ -107,6 +107,69 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             color: var(--text-main);
         }
 
+        
+        .splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, var(--brand-purple) 0%, var(--brand-purple-dark) 100%);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.6s;
+        }
+
+        .splash-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .splash-content {
+            text-align: center;
+        }
+
+        .splash-icon {
+            animation: pulse 2s infinite ease-in-out;
+        }
+
+        .splash-loader {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.1);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* -------------------------- */
+
         .split-screen {
             min-height: 100vh;
         }
@@ -310,11 +373,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 </head>
 
 <body>
+  
+    <div id="splashScreen" class="splash-screen">
+        <div class="splash-content">
+            <i class="fas fa-cubes fa-4x mb-3 splash-icon text-white"></i>
+            <h1 class="text-white fw-bold mb-4 tracking-tight">ServiceLink</h1>
+            <div class="splash-loader"></div>
+        </div>
+    </div>
+
     <div class="container-fluid p-0">
         <div class="row g-0 split-screen">
             <div class="col-lg-6 login-panel">
                 <a href="#" class="brand-logo">
-                    <i class="fas fa-cubes fa-lg"></i>
+                    <i class="fas fa-cubes fa-lg" id="brandLogoIcon"></i>
                     <span>ServiceLink</span>
                 </a>
                 <div class="row justify-content-center w-100 m-0">
@@ -331,7 +403,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                             </div>
                         <?php endif; ?>
 
-                        <form method="POST" action="">
+                        <form method="POST" action="" id="loginForm">
                             <div class="mb-4">
                                 <label for="email" class="form-label text-uppercase ls-wide">Email address</label>
                                 <input type="email" class="form-control" id="email" name="email" value="<?php echo htmlspecialchars($_POST['email'] ?? ''); ?>" placeholder="name@company.com" required>
@@ -372,8 +444,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     <div class="mb-4 d-inline-block p-4 bg-white bg-opacity-10 rounded-5 backdrop-blur">
                         <i class="fas fa-headset fa-6x text-white"></i>
                     </div>
-                    <h3>ServiceLink – Your Helpdesk, Simplified</h3>
-                    <p>Where Support Meets Speed.</p>
+                    <h3>Internal Support Hub</h3>
+                    <p class="text-dark">Effortlessly manage departmental tickets and collaborate with your technical team in one centralized environment.</p>
                 </div>
             </div>
         </div>
@@ -384,6 +456,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         const toggleBtn = document.getElementById('togglePassword');
         const passwordInput = document.getElementById('password');
         const toggleIcon = document.getElementById('toggleIcon');
+        const loginForm = document.getElementById('loginForm');
+        const brandLogoIcon = document.getElementById('brandLogoIcon');
 
         toggleBtn.addEventListener('click', function() {
             const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
@@ -396,7 +470,27 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         });
 
-        window.onload = () => document.getElementById('email').focus();
+       
+        loginForm.addEventListener('submit', function() {
+            brandLogoIcon.classList.add('fa-spin');
+        });
+
+    
+        window.addEventListener('load', function() {
+
+            const timeoutDuration = <?php echo (!empty($error)) ? '400' : '800'; ?>;
+
+            setTimeout(function() {
+                const splash = document.getElementById('splashScreen');
+                splash.classList.add('hidden');
+
+
+                setTimeout(() => {
+                    const emailInput = document.getElementById('email');
+                    if (emailInput) emailInput.focus();
+                }, 600);
+            }, timeoutDuration);
+        });
     </script>
 </body>
 

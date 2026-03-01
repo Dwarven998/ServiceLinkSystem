@@ -16,12 +16,11 @@ $all_tickets = [];
 
 try {
     $stmt = $pdo->query("
-        SELECT t.*, sc.name as category_name, d.name as department_name,
+        SELECT t.*, sc.name as category_name, staff.user_type as assigned_user_type,
                CONCAT(requester.first_name, ' ', requester.last_name) as requester_name,
                CONCAT(staff.first_name, ' ', staff.last_name) as assigned_staff_name
         FROM tickets t 
         LEFT JOIN service_categories sc ON t.category_id = sc.id
-        LEFT JOIN departments d ON t.department_id = d.id
         LEFT JOIN users requester ON t.requester_id = requester.id
         LEFT JOIN users staff ON t.assigned_to = staff.id
         WHERE t.status NOT IN ('closed', 'cancelled')
@@ -87,7 +86,7 @@ try {
                                             <tr>
                                                 <th>Ticket</th>
                                                 <th>Requester</th>
-                                                <th>Department</th>
+                                                <th>User Type</th>
                                                 <th>Assigned To</th>
                                                 <th>Status</th>
                                                 <th>Action</th>
@@ -111,7 +110,7 @@ try {
                                                     <small><?php echo htmlspecialchars($ticket['requester_name']); ?></small>
                                                 </td>
                                                 <td>
-                                                    <small><?php echo htmlspecialchars($ticket['department_name'] ?? 'N/A'); ?></small>
+                                                    <small><?php echo htmlspecialchars($ticket['assigned_user_type'] ?? 'Unassigned'); ?></small>
                                                 </td>
                                                 <td>
                                                     <?php if ($ticket['assigned_staff_name']): ?>

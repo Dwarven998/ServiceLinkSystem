@@ -3,106 +3,67 @@ require_once '../config/session.php';
 require_once '../config/database.php';
 require_once '../includes/functions.php';
 
-// Check if user is admin or superadmin
 if (!isset($_SESSION['user_id']) || !in_array($_SESSION['user_role'], ['admin', 'superadmin'], true)) {
     header('Location: ../login.php');
     exit;
 }
 
-// Get filters
 $search = trim($_GET['search'] ?? '');
-
-$department_filter = $_GET['department'] ?? '';
 $status_filter = $_GET['status'] ?? '';
 $priority_filter = $_GET['priority'] ?? '';
 
-// Default date range
 $date_from = '2000-01-01';
 $date_to   = date('Y-m-d');
 
-// Detect if search contains a date/month/year
 if (!empty($search)) {
-
-    // Try to convert natural language date
     $parsed_date = strtotime($search);
 
-    // Case 1: Exact Date (YYYY-MM-DD or other valid full date)
     if (
         preg_match('/^\d{4}-\d{2}-\d{2}$/', $search) ||
         preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $search) ||
         preg_match('/^\d{1,2}\s+[A-Za-z]+\s+\d{4}$/', $search)
     ) {
-
         if ($parsed_date !== false) {
             $date_from = date('Y-m-d', $parsed_date);
             $date_to   = date('Y-m-d', $parsed_date);
         }
-    }
-
-    // Case 2: Month (YYYY-MM)
-    elseif (preg_match('/^\d{4}-\d{2}$/', $search)) {
+    } elseif (preg_match('/^\d{4}-\d{2}$/', $search)) {
         $date_from = $search . '-01';
         $date_to   = date('Y-m-t', strtotime($date_from));
-    }
-
-    // Case 3: Year only (YYYY)
-    elseif (preg_match('/^\d{4}$/', $search)) {
+    } elseif (preg_match('/^\d{4}$/', $search)) {
         $date_from = $search . '-01-01';
         $date_to   = $search . '-12-31';
-    }
-
-    // Case 4: Month name + year (Feb 2026, February 2026)
-    elseif (preg_match('/^[A-Za-z]+\s+\d{4}$/', $search)) {
+    } elseif (preg_match('/^[A-Za-z]+\s+\d{4}$/', $search)) {
         $parsed_date = strtotime("1 " . $search);
         if ($parsed_date !== false) {
             $date_from = date('Y-m-01', $parsed_date);
             $date_to   = date('Y-m-t', $parsed_date);
         }
-    }
-
-    // Case 5: Any valid date format PHP understands
-    elseif ($parsed_date !== false) {
+    } elseif ($parsed_date !== false) {
         $date_from = date('Y-m-d', $parsed_date);
         $date_to   = date('Y-m-d', $parsed_date);
     }
 }
 
-// Build query conditions
 $where_conditions = ["DATE(t.created_at) BETWEEN ? AND ?"];
 $params = [$date_from, $date_to];
 
-// Department filter
-if ($department_filter) {
-    $where_conditions[] = "t.department_id = ?";
-    $params[] = $department_filter;
-}
-
-// Status filter
 if ($status_filter) {
     $where_conditions[] = "t.status = ?";
     $params[] = $status_filter;
 }
 
-// Priority filter
 if ($priority_filter) {
     $where_conditions[] = "t.priority = ?";
     $params[] = $priority_filter;
 }
 
-// If search is NOT a date-only search, also apply keyword matching
 if (!empty($search)) {
-
-    // If it does NOT look like pure date/year/month
     if (
         !preg_match('/^\d{4}(-\d{2}(-\d{2})?)?$/', $search) &&
         !preg_match('/^[A-Za-z]+\s+\d{4}$/', $search)
     ) {
-
-        $where_conditions[] = "(t.title LIKE ? 
-            OR t.description LIKE ? 
-            OR t.ticket_number LIKE ? 
-            OR CONCAT(u.first_name, ' ', u.last_name) LIKE ?)";
-
+        $where_conditions[] = "(t.title LIKE ? OR t.description LIKE ? OR t.ticket_number LIKE ? OR CONCAT(u.first_name, ' ', u.last_name) LIKE ?)";
         $search_param = "%$search%";
         $params = array_merge($params, [
             $search_param,
@@ -115,9 +76,7 @@ if (!empty($search)) {
 
 $where_clause = 'WHERE ' . implode(' AND ', $where_conditions);
 
-// Get report data
 try {
-    // Overall statistics (FIXED: Added t. prefix to avoid ambiguous created_at column)
     $stmt = $pdo->prepare("
         SELECT 
             COUNT(t.id) as total_tickets,
@@ -135,49 +94,44 @@ try {
             AVG(CASE WHEN t.resolved_at IS NOT NULL THEN TIMESTAMPDIFF(HOUR, t.created_at, t.resolved_at) END) as avg_resolution_time
         FROM tickets t
         LEFT JOIN users u ON t.requester_id = u.id
+        LEFT JOIN users a ON t.assigned_to = a.id
         $where_clause
     ");
     $stmt->execute($params);
     $overview = $stmt->fetch();
 
-    // Department performance (FIXED: Moved ticket conditions to the ON clause so 0-ticket departments don't vanish)
-    $dept_params = [$date_from, $date_to];
-    $ticket_join_conditions = ["DATE(t.created_at) BETWEEN ? AND ?"];
-
-    if (!empty($search) && isset($search_param)) {
-        $ticket_join_conditions[] = "(t.title LIKE ? OR t.description LIKE ? OR t.ticket_number LIKE ?)";
-        $dept_params = array_merge($dept_params, [$search_param, $search_param, $search_param]);
-    }
-
-    $ticket_join_sql = implode(" AND ", $ticket_join_conditions);
-
     $stmt = $pdo->prepare("
-        SELECT d.name as department_name, 
-               COUNT(t.id) as ticket_count,
-               SUM(CASE WHEN t.status = 'resolved' THEN 1 ELSE 0 END) as resolved_count,
-               SUM(CASE WHEN t.status IN ('new','pending','assigned','in_progress','on_hold','reopen') THEN 1 ELSE 0 END) as open_count,
-               AVG(CASE WHEN t.resolved_at IS NOT NULL 
-                   THEN TIMESTAMPDIFF(HOUR, t.created_at, t.resolved_at) 
-               END) as avg_resolution_time
-        FROM departments d
-        LEFT JOIN tickets t ON d.id = t.department_id AND $ticket_join_sql
-        WHERE d.is_active = 1
-        GROUP BY d.id, d.name
-        ORDER BY ticket_count DESC
+        SELECT DATE_FORMAT(t.created_at, '%Y-%m-%d') as date_val, COUNT(t.id) as ticket_count
+        FROM tickets t
+        LEFT JOIN users u ON t.requester_id = u.id
+        LEFT JOIN users a ON t.assigned_to = a.id
+        $where_clause
+        GROUP BY date_val
+        ORDER BY date_val ASC
     ");
-    $stmt->execute($dept_params);
-    $by_department = $stmt->fetchAll();
+    $stmt->execute($params);
+    $trend_data = $stmt->fetchAll();
 
-    // Recent tickets (include category)
     $stmt = $pdo->prepare("
-        SELECT t.*, 
+        SELECT CONCAT(a.first_name, ' ', a.last_name) as admin_name, COUNT(t.id) as resolved_count
+        FROM tickets t
+        LEFT JOIN users u ON t.requester_id = u.id
+        JOIN users a ON t.assigned_to = a.id
+        $where_clause AND t.status IN ('resolved', 'closed')
+        GROUP BY t.assigned_to, admin_name
+        ORDER BY resolved_count DESC
+        LIMIT 10
+    ");
+    $stmt->execute($params);
+    $admin_resolved_data = $stmt->fetchAll();
+
+    $stmt = $pdo->prepare("
+        SELECT t.*,
                CONCAT(u.first_name, ' ', u.last_name) as requester_name,
-               d.name as department_name,
                sc.name as category_name,
                CONCAT(a.first_name, ' ', a.last_name) as assigned_name
         FROM tickets t
         LEFT JOIN users u ON t.requester_id = u.id
-        LEFT JOIN departments d ON t.department_id = d.id
         LEFT JOIN service_categories sc ON t.category_id = sc.id
         LEFT JOIN users a ON t.assigned_to = a.id
         $where_clause
@@ -187,9 +141,7 @@ try {
     $stmt->execute($params);
     $recent_tickets = $stmt->fetchAll();
 } catch (PDOException $e) {
-    // Capture the error so we can show it on the page!
     $db_error = $e->getMessage();
-
     $overview = [
         'total_tickets' => 0,
         'open_tickets' => 0,
@@ -200,17 +152,9 @@ try {
         'high_priority_tickets' => 0,
         'avg_resolution_time' => 0
     ];
-    $by_department = [];
+    $trend_data = [];
+    $admin_resolved_data = [];
     $recent_tickets = [];
-}
-
-// Get departments for filter
-$departments = [];
-try {
-    $stmt = $pdo->query("SELECT id, name FROM departments WHERE is_active = 1 ORDER BY name");
-    $departments = $stmt->fetchAll();
-} catch (PDOException $e) {
-    $departments = [];
 }
 ?>
 <!DOCTYPE html>
@@ -223,7 +167,7 @@ try {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
         :root {
             --sidebar-width: 260px;
@@ -232,12 +176,15 @@ try {
             --bg-color: #f4f7fa;
         }
 
+        html,
         body {
-            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
             background-color: var(--bg-color);
             margin: 0;
             padding: 0;
-            overflow-x: hidden;
+            font-family: 'Inter', sans-serif;
         }
 
         .navbar {
@@ -257,43 +204,17 @@ try {
             margin-left: var(--sidebar-width);
             padding: 1.25rem 1.5rem;
             transition: margin-left 0.3s ease;
-        }
-
-        /* Desktop specific styles for non-scrollable body, inner scrolling */
-        @media (min-width: 992px) {
-            body {
-                overflow: hidden;
-                height: 100vh;
-            }
-
-            .dashboard-content {
-                height: calc(100vh - var(--navbar-height));
-                overflow: hidden;
-                display: flex;
-                flex-direction: column;
-            }
-
-            .scrollable-wrapper {
-                flex-grow: 1;
-                overflow-y: auto;
-                min-height: 0;
-                padding-right: 4px;
-            }
+            display: flex;
+            flex-direction: column;
         }
 
         @media (max-width: 991.98px) {
             .dashboard-content {
                 margin-left: 0;
                 padding: 1rem;
-                height: auto;
-            }
-
-            .scrollable-wrapper {
-                overflow-y: visible;
             }
         }
 
-        /* Custom scrollbar for the scrollable wrapper and inner tables */
         .custom-scrollbar::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -361,7 +282,6 @@ try {
         <?php include '../includes/sidebar.php'; ?>
 
         <main class="dashboard-content">
-            <!-- Header (Fixed) -->
             <div class="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
                 <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center">
                     <i class="fas fa-chart-line text-success me-2"></i>
@@ -384,36 +304,35 @@ try {
                 </div>
             <?php endif; ?>
 
-            <!-- Filters (Fixed) -->
             <div class="card border-0 shadow-sm mb-3 flex-shrink-0">
                 <div class="card-body p-3">
-                    <form method="GET" class="row g-2 align-items-end">
-                        <div class="col-md-9 col-sm-12">
-                            <label for="search" class="form-label text-muted small fw-semibold mb-1">Search Tickets or Date</label>
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-                                <input type="text" class="form-control border-start-0 ps-0" id="search" name="search"
-                                    placeholder="Enter Keyword, Ticket #, or Date (e.g., 2026, Feb 2026, 2026-02-15)..."
-                                    value="<?php echo htmlspecialchars($search); ?>">
+                    <form method="GET">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-9 col-sm-12">
+                                <label for="search" class="form-label text-muted small fw-semibold mb-1">Search Tickets or Date</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                                    <input type="text" class="form-control border-start-0 ps-0" id="search" name="search"
+                                        placeholder="Search..."
+                                        value="<?php echo htmlspecialchars($search); ?>">
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-12 d-flex gap-2">
+                                <button type="submit" class="btn btn-success py-2 rounded-3 fw-medium px-4 w-100 d-flex align-items-center justify-content-center">
+                                    <i class="fas fa-search me-1"></i> Search
+                                </button>
+                                <a href="?" class="btn btn-light border py-2 rounded-3 text-secondary px-3 w-100 d-flex align-items-center justify-content-center" title="Clear Filters">
+                                    <i class="fas fa-times me-1"></i> Clear
+                                </a>
                             </div>
                         </div>
-
-                        <div class="col-md-3 col-sm-12 d-flex justify-content-end gap-2">
-                            <button type="submit" class="btn btn-sm btn-success rounded-3 fw-medium px-4">
-                                <i class="fas fa-search me-1"></i> Search
-                            </button>
-                            <a href="?" class="btn btn-sm btn-light border rounded-3 text-secondary px-3" title="Clear Filters">
-                                <i class="fas fa-times me-1"></i> Clear
-                            </a>
-                        </div>
+                        <small class="text-muted mt-2 d-block">Tip: Keyword, Ticket #, or Date (e.g., 2026, Feb 2026)</small>
                     </form>
                 </div>
             </div>
 
-            <!-- Scrollable Area for Reports -->
-            <div class="scrollable-wrapper custom-scrollbar d-flex flex-column gap-3 pb-3">
+            <div class="d-flex flex-column gap-3 pb-3">
 
-                <!-- Overview Statistics -->
                 <div class="card border-0 shadow-sm flex-shrink-0">
                     <div class="card-header bg-white border-bottom-0 pt-3 pb-2 px-4">
                         <h6 class="fw-bold mb-0 text-dark">
@@ -426,13 +345,13 @@ try {
                             <div class="col-lg-2 col-md-4 col-6">
                                 <div class="p-2 bg-primary bg-opacity-10 rounded-3 border border-primary border-opacity-25 text-center h-100">
                                     <div class="h4 text-primary fw-bold mb-0"><?php echo number_format($overview['total_tickets'] ?? 0); ?></div>
-                                    <div class="text-primary opacity-75 fw-semibold mt-1" style="font-size: 0.7rem; text-transform: uppercase;">Total Tickets</div>
+                                    <div class="text-primary opacity-75 fw-semibold mt-1" style="font-size: 0.7rem; text-transform: uppercase;">Total Tickets in System</div>
                                 </div>
                             </div>
                             <div class="col-lg-2 col-md-4 col-6">
                                 <div class="p-2 bg-warning bg-opacity-10 rounded-3 border border-warning border-opacity-25 text-center h-100">
                                     <div class="h4 text-warning fw-bold mb-0"><?php echo number_format($overview['open_tickets'] ?? 0); ?></div>
-                                    <div class="text-warning opacity-75 fw-semibold mt-1" style="font-size: 0.7rem; text-transform: uppercase;">Open</div>
+                                    <div class="text-warning opacity-75 fw-semibold mt-1" style="font-size: 0.7rem; text-transform: uppercase;">Pending Staff Action</div>
                                 </div>
                             </div>
                             <div class="col-lg-2 col-md-4 col-6">
@@ -463,70 +382,50 @@ try {
                     </div>
                 </div>
 
-                <!-- Department Performance -->
-                <div class="card border-0 shadow-sm flex-shrink-0">
-                    <div class="card-header bg-white border-bottom-0 pt-3 pb-2 px-4">
-                        <h6 class="fw-bold mb-0 text-dark">
-                            <i class="fas fa-building text-success me-2"></i>
-                            Department Performance
-                        </h6>
+                <div class="row g-3">
+                    <div class="col-lg-6">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-header bg-white pt-3 pb-2 px-4 d-flex justify-content-between align-items-center">
+                                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-chart-line text-primary me-2"></i>Tickets Submitted Over Time</h6>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <input type="radio" class="btn-check" name="timeSlicer" id="sliceDaily" value="daily" checked>
+                                    <label class="btn btn-outline-secondary" for="sliceDaily">Daily</label>
+                                    <input type="radio" class="btn-check" name="timeSlicer" id="sliceWeekly" value="weekly">
+                                    <label class="btn btn-outline-secondary" for="sliceWeekly">Weekly</label>
+                                    <input type="radio" class="btn-check" name="timeSlicer" id="sliceMonthly" value="monthly">
+                                    <label class="btn btn-outline-secondary" for="sliceMonthly">Monthly</label>
+                                </div>
+                            </div>
+                            <div class="card-body d-flex justify-content-center align-items-center" style="min-height: 250px;">
+                                <?php if (empty($trend_data)): ?>
+                                    <div class="text-muted small text-center">No trend data available.</div>
+                                <?php else: ?>
+                                    <div style="width: 100%; height: 250px;">
+                                        <canvas id="trendChart"></canvas>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
                     </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive custom-scrollbar" style="max-height: 400px; overflow-y: auto;">
-                            <table class="table table-custom mb-0">
-                                <thead style="position: sticky; top: 0; z-index: 1;">
-                                    <tr>
-                                        <th class="ps-4">Department</th>
-                                        <th>Total Tickets</th>
-                                        <th>Open</th>
-                                        <th>Resolved</th>
-                                        <th>Resolution Rate</th>
-                                        <th class="pe-4">Avg Resolution Time</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php if (empty($by_department)): ?>
-                                        <tr>
-                                            <td colspan="6" class="text-center py-5">
-                                                <i class="fas fa-chart-pie fa-2x text-muted mb-2 opacity-50"></i>
-                                                <p class="text-muted small mb-0">No data available for the selected period</p>
-                                            </td>
-                                        </tr>
-                                    <?php else: ?>
-                                        <?php foreach ($by_department as $dept): ?>
-                                            <tr>
-                                                <td class="ps-4 fw-medium text-dark"><?php echo htmlspecialchars($dept['department_name']); ?></td>
-                                                <td><?php echo $dept['ticket_count']; ?></td>
-                                                <td>
-                                                    <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 rounded-pill px-2">
-                                                        <?php echo $dept['open_count']; ?>
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2">
-                                                        <?php echo $dept['resolved_count']; ?>
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <?php
-                                                    $rate = $dept['ticket_count'] > 0 ?
-                                                        round(($dept['resolved_count'] / $dept['ticket_count']) * 100, 1) : 0;
-                                                    $color = $rate >= 80 ? 'success' : ($rate >= 60 ? 'warning' : 'danger');
-                                                    ?>
-                                                    <span class="badge bg-<?php echo $color; ?>"><?php echo $rate; ?>%</span>
-                                                </td>
-                                                <td class="pe-4 text-muted"><?php echo round($dept['avg_resolution_time'], 1); ?>h</td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    <?php endif; ?>
-                                </tbody>
-                            </table>
+                    <div class="col-lg-6">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-header bg-white pt-3 pb-2 px-4">
+                                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-chart-bar text-success me-2"></i>Tickets Resolved by Admins</h6>
+                            </div>
+                            <div class="card-body d-flex justify-content-center align-items-center" style="min-height: 250px;">
+                                <?php if (empty($admin_resolved_data)): ?>
+                                    <div class="text-muted small text-center">No resolution data available.</div>
+                                <?php else: ?>
+                                    <div style="width: 100%; height: 250px;">
+                                        <canvas id="adminBarChart"></canvas>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Recent Tickets -->
-                <div class="card border-0 shadow-sm flex-shrink-0 mb-2">
+                <div class="card border-0 shadow-sm flex-shrink-0 mb-2 mt-3">
                     <div class="card-header bg-white border-bottom-0 pt-3 pb-2 px-4">
                         <h6 class="fw-bold mb-0 text-dark">
                             <i class="fas fa-clock text-info me-2"></i>
@@ -534,14 +433,14 @@ try {
                         </h6>
                     </div>
                     <div class="card-body p-0">
-                        <div class="table-responsive custom-scrollbar" style="max-height: 400px; overflow-y: auto;">
+                        <div class="table-responsive custom-scrollbar">
                             <table class="table table-custom mb-0">
-                                <thead style="position: sticky; top: 0; z-index: 1;">
+                                <thead>
                                     <tr>
                                         <th class="ps-4">Ticket #</th>
                                         <th>Title & Category</th>
                                         <th>Requester</th>
-                                        <th>Department</th>
+                                        <th>Assigned To</th>
                                         <th>Status</th>
                                         <th>Priority</th>
                                         <th class="pe-4">Created</th>
@@ -576,7 +475,7 @@ try {
                                                     <div class="fw-medium text-dark"><?php echo htmlspecialchars($ticket['requester_name']); ?></div>
                                                 </td>
                                                 <td class="text-muted small">
-                                                    <i class="fas fa-building me-1 opacity-50"></i><?php echo htmlspecialchars($ticket['department_name'] ?? 'N/A'); ?>
+                                                    <i class="fas fa-user-cog me-1 opacity-50"></i><?php echo htmlspecialchars($ticket['assigned_name'] ?? 'Unassigned'); ?>
                                                 </td>
                                                 <td>
                                                     <span class="badge bg-<?php echo getStatusColor($ticket['status']); ?> rounded-pill">
@@ -599,7 +498,6 @@ try {
                         </div>
                     </div>
                 </div>
-
             </div>
         </main>
     </div>
@@ -607,16 +505,142 @@ try {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Prevent body from scrolling
-            document.body.style.overflow = 'hidden';
-            document.documentElement.style.overflow = 'hidden';
+            document.body.style.opacity = '0';
+            document.body.style.transition = 'opacity 0.3s ease-in-out';
+            setTimeout(function() {
+                document.body.style.opacity = '1';
+            }, 50);
+
+            <?php if (!empty($trend_data)): ?>
+                const rawTrendData = <?php echo json_encode($trend_data); ?>;
+                let trendChart;
+
+                function updateChart(sliceType) {
+                    let labels = [];
+                    let data = [];
+
+                    if (sliceType === 'daily') {
+                        labels = rawTrendData.map(d => d.date_val);
+                        data = rawTrendData.map(d => d.ticket_count);
+                    } else if (sliceType === 'monthly') {
+                        const aggregated = {};
+                        rawTrendData.forEach(d => {
+                            const month = d.date_val.substring(0, 7);
+                            aggregated[month] = (aggregated[month] || 0) + parseInt(d.ticket_count);
+                        });
+                        labels = Object.keys(aggregated);
+                        data = Object.values(aggregated);
+                    } else if (sliceType === 'weekly') {
+                        const aggregated = {};
+                        rawTrendData.forEach(d => {
+                            const date = new Date(d.date_val);
+                            const day = date.getDay();
+                            const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+                            const weekStart = new Date(date.setDate(diff)).toISOString().split('T')[0];
+                            aggregated[weekStart] = (aggregated[weekStart] || 0) + parseInt(d.ticket_count);
+                        });
+                        labels = Object.keys(aggregated).map(d => 'Week of ' + d);
+                        data = Object.values(aggregated);
+                    }
+
+                    if (trendChart) {
+                        trendChart.data.labels = labels;
+                        trendChart.data.datasets[0].data = data;
+                        trendChart.update();
+                    } else {
+                        const ctx = document.getElementById('trendChart').getContext('2d');
+                        trendChart = new Chart(ctx, {
+                            type: 'line',
+                            data: {
+                                labels: labels,
+                                datasets: [{
+                                    label: 'Tickets Submitted',
+                                    data: data,
+                                    borderColor: '#5a4ad1',
+                                    backgroundColor: 'rgba(90, 74, 209, 0.1)',
+                                    borderWidth: 2,
+                                    pointBackgroundColor: '#5a4ad1',
+                                    pointBorderColor: '#fff',
+                                    pointRadius: 4,
+                                    fill: true,
+                                    tension: 0.3
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        display: false
+                                    }
+                                },
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: {
+                                            precision: 0
+                                        }
+                                    },
+                                    x: {
+                                        ticks: {
+                                            maxTicksLimit: 10
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+
+                document.querySelectorAll('input[name="timeSlicer"]').forEach(radio => {
+                    radio.addEventListener('change', function() {
+                        updateChart(this.value);
+                    });
+                });
+
+                if (rawTrendData.length > 0) {
+                    updateChart('daily');
+                }
+            <?php endif; ?>
+
+            <?php if (!empty($admin_resolved_data)): ?>
+                const adminCtx = document.getElementById('adminBarChart').getContext('2d');
+                new Chart(adminCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: <?php echo json_encode(array_column($admin_resolved_data, 'admin_name')); ?>,
+                        datasets: [{
+                            label: 'Resolved Tickets',
+                            data: <?php echo json_encode(array_column($admin_resolved_data, 'resolved_count')); ?>,
+                            backgroundColor: '#1cc88a',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    precision: 0
+                                }
+                            }
+                        }
+                    }
+                });
+            <?php endif; ?>
         });
 
         function exportReport(type) {
             const search = document.getElementById('search').value || '';
             const params = new URLSearchParams();
             params.set('export', type);
-            // Passing 'search' here so the export script can use the same date detection logic
             params.set('search', search);
             window.open('export.php?' + params.toString(), '_blank');
         }

@@ -18,63 +18,13 @@ $user_role = $_SESSION['user_role'];
     <title>Staff Help & Support - ServiceLink</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="../assets/css/style.css" rel="stylesheet">
 </head>
 <body>
-    <!-- Top Navigation Bar -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
-        <div class="container-fluid">
-            <a class="navbar-brand d-flex align-items-center" href="dashboard.php" style="font-weight: 700; font-size: 1.25rem; font-family: 'Inter', sans-serif; color: #101828;">
-                <i class="fas fa-cubes fa-lg me-2" style="color: #5a4ad1;"></i>
-                <span>ServiceLink</span>
-            </a>
-            
-            <!-- Mobile Menu Toggle Button -->
-            <button class="mobile-menu-toggle d-md-none" onclick="toggleSidebar()">
-                <i class="fas fa-bars"></i>
-            </button>
-            
-            <!-- Desktop User Dropdown -->
-            <div class="navbar-nav ms-auto d-none d-md-flex">
-                <div class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle d-flex align-items-center text-dark" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="fas fa-user-circle me-2 fs-5 text-success"></i>
-                        <span><?php echo htmlspecialchars($_SESSION['user_name']); ?></span>
-                    </a>
-                    <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userDropdown">
-                        <li>
-                            <a class="dropdown-item" href="../profile.php">
-                                <i class="fas fa-user me-2 text-success"></i>
-                                Profile
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item" href="../settings.php">
-                                <i class="fas fa-cog me-2 text-success"></i>
-                                Settings
-                            </a>
-                        </li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li>
-                            <a class="dropdown-item text-danger" href="../logout.php">
-                                <i class="fas fa-sign-out-alt me-2"></i>
-                                Logout
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Sidebar Overlay for Mobile -->
-    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
-    
+    <?php include 'includes/top_nav.php'; ?>
     <div class="container-fluid p-0">
-        <!-- Sidebar -->
-        <?php include '../includes/sidebar.php'; ?>
-        
-        <!-- Main Content -->
+        <?php include 'includes/sidebar.php'; ?>
         <main class="dashboard-content">
             <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
                 <h1 class="h2">

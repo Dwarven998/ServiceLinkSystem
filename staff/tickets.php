@@ -13,36 +13,34 @@ $user_id = $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'];
 $department_id = $_SESSION['department_id'];
 
-// Get the single Smart Filter parameter
+
 $q = trim($_GET['q'] ?? '');
 $page = max(1, intval($_GET['page'] ?? 1));
 $per_page = 10;
 $offset = ($page - 1) * $per_page;
 
-// Build WHERE clause based on user role and filters
 $where_conditions = [];
 $params = [];
 
-// Staff can see their own tickets (they are the requester)
 $where_conditions[] = "t.requester_id = ?";
 $params[] = $user_id;
 
-// Implement Smart Filtering Logic (One field for everything)
+// Implement Smart Filtering Logic 
 if ($q !== '') {
     if (preg_match('/^\d{4}$/', $q)) {
-        // Year only (YYYY)
+
         $where_conditions[] = "YEAR(t.created_at) = ?";
         $params[] = $q;
     } elseif (preg_match('/^\d{4}-\d{2}$/', $q)) {
-        // Month (YYYY-MM)
+
         $where_conditions[] = "DATE_FORMAT(t.created_at, '%Y-%m') = ?";
         $params[] = $q;
     } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $q)) {
-        // Exact Date (YYYY-MM-DD)
+
         $where_conditions[] = "DATE(t.created_at) = ?";
         $params[] = $q;
     } else {
-        // Treat as keyword search (Title, Description, or Ticket Number)
+
         $where_conditions[] = "(t.title LIKE ? OR t.description LIKE ? OR t.ticket_number LIKE ?)";
         $search_term = "%$q%";
         $params[] = $search_term;
@@ -53,7 +51,6 @@ if ($q !== '') {
 
 $where_clause = 'WHERE ' . implode(' AND ', $where_conditions);
 
-// Get total count for pagination
 try {
     $count_stmt = $pdo->prepare("SELECT COUNT(*) as total FROM tickets t $where_clause");
     $count_stmt->execute($params);
@@ -98,63 +95,20 @@ try {
 
     <style>
         :root {
-            --sidebar-width: 260px;
-            --navbar-height: 70px;
             --primary-color: #5a4ad1;
             --bg-color: #f4f7fa;
         }
 
+
         html,
         body {
-            height: 100%;
-            overflow: hidden;
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
             background-color: var(--bg-color);
             margin: 0;
             padding: 0;
-        }
-
-        body {
             font-family: 'Inter', sans-serif;
-        }
-
-        .navbar {
-            height: var(--navbar-height);
-            position: fixed;
-            top: 0;
-            right: 0;
-            left: 0;
-            z-index: 1030;
-            background: rgba(255, 255, 255, 0.95) !important;
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-        }
-
-        .dashboard-content {
-            margin-top: var(--navbar-height);
-            margin-left: var(--sidebar-width);
-            padding: 1.25rem 1.5rem;
-            transition: margin-left 0.3s ease;
-            height: calc(100vh - var(--navbar-height));
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        @media (min-width: 992px) {
-            .table-container {
-                flex-grow: 1;
-                overflow-y: auto;
-                min-height: 0;
-            }
-        }
-
-        @media (max-width: 991.98px) {
-            .dashboard-content {
-                margin-left: 0;
-                padding: 1rem;
-                height: auto;
-                overflow-y: auto;
-            }
         }
 
         .custom-scrollbar::-webkit-scrollbar {
@@ -242,7 +196,7 @@ try {
 
         <main class="dashboard-content">
 
-            <!-- Header (Fixed) -->
+            <!-- Header -->
             <div class="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
                 <div>
                     <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center">
@@ -272,34 +226,50 @@ try {
                 </div>
             <?php endif; ?>
 
-            <!-- Smart Filter (Fixed) -->
+            <!-- Smart Filter-->
             <div class="card border-0 shadow-sm mb-3 flex-shrink-0">
                 <div class="card-body p-3">
-                    <form method="GET" class="row g-2 align-items-center">
-                        <div class="col-md-11">
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-                                <input type="text" class="form-control border-start-0 ps-0" id="q" name="q"
-                                    value="<?php echo htmlspecialchars($q); ?>"
-                                    placeholder="Search by ticket #, subject, or filter by date (YYYY, YYYY-MM, or YYYY-MM-DD)...">
-                                <button class="btn btn-success px-4 fw-medium" type="submit">Filter My Tickets</button>
-                            </div>
-                        </div>
-                        <div class="col-md-1 d-flex">
-                            <a href="tickets.php" class="btn btn-sm btn-light border w-100 rounded-3 text-secondary d-flex align-items-center justify-content-center" title="Clear Filters" style="height: 31px;">
+                    <form method="GET">
+                        <div class="input-group input-group-sm mb-1">
+                            <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control border-start-0 ps-0" id="q" name="q"
+                                value="<?php echo htmlspecialchars($q); ?>"
+                                placeholder="Search tickets...">
+                            <button class="btn btn-success px-4 fw-medium" type="submit">Filter My Tickets</button>
+                            <a href="tickets.php" class="btn btn-light border text-secondary px-3 d-flex align-items-center" title="Clear Filters">
                                 <i class="fas fa-times"></i>
                             </a>
                         </div>
+                        <small class="text-muted d-block">Tip: Search by ticket #, subject, or date (YYYY, YYYY-MM, or YYYY-MM-DD)</small>
                     </form>
                 </div>
             </div>
 
-            <!-- Tickets List (Scrollable Area) -->
-            <div class="card border-0 shadow-sm flex-grow-1 d-flex flex-column min-vh-0">
-                <div class="card-header bg-white border-bottom-0 pt-3 pb-2 px-4 flex-shrink-0">
+            <!-- Tickets List -->
+            <div class="card border-0 shadow-sm flex-grow-1 d-flex flex-column min-vh-0 mb-4">
+                <div class="card-header bg-white border-bottom-0 pt-3 pb-2 px-4 flex-shrink-0 d-flex justify-content-between align-items-center">
                     <h6 class="fw-bold mb-0 text-dark">
                         Request History <span class="badge bg-light text-secondary border ms-2 fw-normal"><?php echo $total_tickets; ?> total</span>
                     </h6>
+                    <?php if ($total_pages > 1): ?>
+                        <nav aria-label="Page navigation">
+                            <ul class="pagination pagination-sm justify-content-end mb-0">
+                                <li class="page-item <?php echo ($page <= 1) ? 'disabled' : ''; ?>">
+                                    <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $page - 1])); ?>"><i class="fas fa-chevron-left"></i></a>
+                                </li>
+                                <?php $start_p = max(1, $page - 2);
+                                $end_p = min($total_pages, $page + 2);
+                                for ($i = $start_p; $i <= $end_p; $i++): ?>
+                                    <li class="page-item <?php echo ($i == $page) ? 'active' : ''; ?>">
+                                        <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $i])); ?>"><?php echo $i; ?></a>
+                                    </li>
+                                <?php endfor; ?>
+                                <li class="page-item <?php echo ($page >= $total_pages) ? 'disabled' : ''; ?>">
+                                    <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $page + 1])); ?>"><i class="fas fa-chevron-right"></i></a>
+                                </li>
+                            </ul>
+                        </nav>
+                    <?php endif; ?>
                 </div>
 
                 <div class="card-body p-0 d-flex flex-column min-vh-0">
@@ -308,7 +278,7 @@ try {
                             <thead>
                                 <tr>
                                     <th class="ps-4">Request #</th>
-                                    <th>Subject & Department</th>
+                                    <th>Subject</th>
                                     <th>Category</th>
                                     <th>Status</th>
                                     <th>Assigned To</th>
@@ -336,10 +306,6 @@ try {
                                                 <div class="fw-medium text-dark">
                                                     <?php echo htmlspecialchars(substr($ticket['title'], 0, 45)); ?>
                                                     <?php echo strlen($ticket['title']) > 45 ? '...' : ''; ?>
-                                                </div>
-                                                <div class="text-muted" style="font-size: 0.75rem; margin-top: 2px;">
-                                                    <i class="fas fa-building me-1 opacity-50"></i>
-                                                    <?php echo htmlspecialchars($ticket['department_name'] ?? 'General'); ?>
                                                 </div>
                                             </td>
                                             <td>
@@ -378,27 +344,6 @@ try {
                         </table>
                     </div>
                 </div>
-
-                <!-- Pagination -->
-                <?php if ($total_pages > 1): ?>
-                    <div class="card-footer bg-white border-top-0 py-3 flex-shrink-0">
-                        <nav aria-label="Page navigation">
-                            <ul class="pagination pagination-sm justify-content-center mb-0">
-                                <li class="page-item <?php echo ($page <= 1) ? 'disabled' : ''; ?>">
-                                    <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $page - 1, 'q' => $q])); ?>"><i class="fas fa-chevron-left"></i></a>
-                                </li>
-                                <?php for ($i = 1; $i <= $total_pages; $i++): ?>
-                                    <li class="page-item <?php echo ($i == $page) ? 'active' : ''; ?>">
-                                        <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $i, 'q' => $q])); ?>"><?php echo $i; ?></a>
-                                    </li>
-                                <?php endfor; ?>
-                                <li class="page-item <?php echo ($page >= $total_pages) ? 'disabled' : ''; ?>">
-                                    <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $page + 1, 'q' => $q])); ?>"><i class="fas fa-chevron-right"></i></a>
-                                </li>
-                            </ul>
-                        </nav>
-                    </div>
-                <?php endif; ?>
             </div>
         </main>
     </div>
@@ -406,11 +351,7 @@ try {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Non-scrollable layout maintenance
-            document.body.style.overflow = 'hidden';
-            document.documentElement.style.overflow = 'hidden';
 
-            // Smooth page transition
             document.body.style.opacity = '0';
             document.body.style.transition = 'opacity 0.3s ease-in-out';
             setTimeout(function() {

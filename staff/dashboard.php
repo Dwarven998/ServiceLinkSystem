@@ -3,7 +3,7 @@ require_once '../config/session.php';
 require_once '../config/database.php';
 require_once '../includes/functions.php';
 
-// Check if user is staff
+
 if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] != 'staff') {
     header('Location: ../login.php');
     exit;
@@ -12,35 +12,34 @@ if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] != 'staff') {
 $user_id = $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'];
 
-// Get the single Smart Filter parameter
+
 $q = trim($_GET['q'] ?? '');
 
-// Initialize filter variables
+
 $search_keyword = '';
 $date_from = null;
 $date_to = null;
 
-// Smart Parsing for Dashboard Stats & Activity
+
 if (!empty($q)) {
     if (preg_match('/^\d{4}$/', $q)) {
-        // Year
+        
         $date_from = $q . '-01-01';
         $date_to   = $q . '-12-31';
     } elseif (preg_match('/^\d{4}-\d{2}$/', $q)) {
-        // Month
+        
         $date_from = $q . '-01';
         $date_to   = date('Y-m-t', strtotime($date_from));
     } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $q)) {
-        // Exact Date
+     
         $date_from = $q;
         $date_to   = $q;
     } else {
-        // Keyword
+   
         $search_keyword = $q;
     }
 }
 
-// Build WHERE conditions for personal requests only
 $where_conditions = ["t.requester_id = ?"];
 $params = [$user_id];
 
@@ -58,7 +57,6 @@ if ($search_keyword) {
 
 $where_clause = "WHERE " . implode(' AND ', $where_conditions);
 
-// 1. Get filtered personal statistics for the cards and charts
 try {
     $stmt = $pdo->prepare("
         SELECT 
@@ -75,7 +73,7 @@ try {
     $stats = ['total_tickets' => 0, 'open_tickets' => 0, 'in_progress_tickets' => 0, 'resolved_tickets' => 0];
 }
 
-// 2. Get filtered recent tickets (My Requests only)
+
 $recent_tickets = [];
 try {
     $stmt = $pdo->prepare("
@@ -95,10 +93,10 @@ try {
     $recent_tickets = [];
 }
 
-// 3. Get unread notifications count - Strictly filtered by user_id AND own requests only
+
 $unread_notifications = 0;
 try {
-    // We join with tickets to ensure we only count unread alerts where the user is the requester
+
     $stmt = $pdo->prepare("
         SELECT COUNT(*) as count 
         FROM notifications n
@@ -111,7 +109,7 @@ try {
     $unread_notifications = 0;
 }
 
-// Prepare Chart Data based on filtered stats
+
 $chartData = [
     'pending' => (int)($stats['open_tickets'] ?? 0),
     'in_progress' => (int)($stats['in_progress_tickets'] ?? 0),
@@ -130,55 +128,12 @@ $chartData = [
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Chart.js for visualization -->
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
     <style>
-        :root {
-            --sidebar-width: 260px;
-            --navbar-height: 70px;
-            --primary-color: #5a4ad1;
-            --bg-color: #f4f7fa;
-        }
-
-        html,
-        body {
-            height: 100%;
-            overflow: hidden;
-            background-color: var(--bg-color);
-            margin: 0;
-            padding: 0;
-        }
-
-        .navbar {
-            height: var(--navbar-height);
-            position: fixed;
-            top: 0;
-            right: 0;
-            left: 0;
-            z-index: 1030;
-            background: rgba(255, 255, 255, 0.95) !important;
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-        }
-
-        .dashboard-content {
-            margin-top: var(--navbar-height);
-            margin-left: var(--sidebar-width);
-            padding: 1.25rem 1.5rem;
-            transition: margin-left 0.3s ease;
-            height: calc(100vh - var(--navbar-height));
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        @media (max-width: 991.98px) {
-            .dashboard-content {
-                margin-left: 0;
-                padding: 1rem;
-            }
-        }
+        :root { --primary-color: #5a4ad1; --bg-color: #f4f7fa; }
+        html, body { height: 100%; overflow: hidden; background-color: var(--bg-color); margin: 0; padding: 0; }
 
         .card {
             border-radius: 0.75rem;
@@ -276,14 +231,14 @@ $chartData = [
 
         <main class="dashboard-content">
 
-            <!-- Header (Fixed) -->
+           
             <div class="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
                 <div class="d-flex align-items-center gap-3">
                     <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center">
                         <i class="fas fa-tachometer-alt text-success me-2"></i>
                         User Dashboard
                     </h1>
-                    <!-- Smart Filter -->
+                  
                     <form method="GET" class="input-group input-group-sm input-group-search ms-3 d-none d-md-flex shadow-sm rounded-3 overflow-hidden border">
                         <span class="input-group-text bg-white border-0 text-muted pe-1"><i class="fas fa-search"></i></span>
                         <input type="text" name="q" class="form-control border-0 px-2" placeholder="Keyword or date..." value="<?php echo htmlspecialchars($q); ?>">
@@ -300,10 +255,10 @@ $chartData = [
                 </div>
             </div>
 
-            <!-- Fixed Layout Grid -->
+           
             <div class="dashboard-main-grid">
 
-                <!-- Welcome Banner -->
+             
                 <div class="welcome-banner p-3 shadow-sm d-flex align-items-center">
                     <div class="d-none d-md-flex align-items-center justify-content-center rounded-circle bg-white bg-opacity-25 me-3" style="width: 45px; height: 45px;">
                         <i class="fas fa-user-tie text-white"></i>
@@ -316,7 +271,7 @@ $chartData = [
                     </div>
                 </div>
 
-                <!-- Statistics Cards -->
+                
                 <div class="row g-3 flex-shrink-0">
                     <div class="col-xl-3 col-md-6">
                         <div class="card stat-card p-1">
@@ -373,7 +328,7 @@ $chartData = [
                 </div>
 
                 <div class="row g-3 analytics-row">
-                    <!-- Analytics Graphs -->
+                
                     <div class="col-lg-8 d-flex flex-column gap-3 min-vh-0">
                         <div class="row g-3 flex-grow-1 min-vh-0">
                             <div class="col-md-6 d-flex">
@@ -410,7 +365,7 @@ $chartData = [
                             </div>
                         </div>
 
-                        <!-- Quick Shortcuts -->
+                       
                         <div class="row g-2 flex-shrink-0">
                             <div class="col-md-4">
                                 <a href="tickets.php" class="quick-action-card shadow-sm">
@@ -470,7 +425,7 @@ $chartData = [
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Chart rendering
+           
             const chartLabels = ['Pending', 'In Progress', 'Resolved'];
             const chartData = [<?php echo $chartData['pending']; ?>, <?php echo $chartData['in_progress']; ?>, <?php echo $chartData['resolved']; ?>];
             const chartColors = ['#ffc107', '#0dcaf0', '#198754'];

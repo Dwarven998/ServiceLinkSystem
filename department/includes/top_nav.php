@@ -29,12 +29,12 @@ if (isset($pdo) && isset($_SESSION['user_id'])) {
 <!-- Top Navigation Bar -->
 <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm" style="border-bottom: 1px solid #e5e7eb;">
     <div class="container-fluid">
-       
+
         <a class="navbar-brand d-flex align-items-center"
             href="<?php echo $base_path; ?>dashboard.php"
             style="font-weight: 700; font-size: 1.25rem; font-family: 'Inter', sans-serif; color: #101828;">
 
-            <i class="fas fa-cubes fa-lg me-2" style="color: #5a4ad1;"></i>
+            <i class="fas fa-cubes fa-lg me-2" style="color: #5a4ad1"></i>
             <span>ServiceLink</span>
         </a>
 
@@ -51,11 +51,11 @@ if (isset($pdo) && isset($_SESSION['user_id'])) {
                         <!-- Profile Image with Brand Purple Border -->
                         <img src="<?php echo $base_path . htmlspecialchars($user_profile_picture); ?>"
                             alt="Profile" class="rounded-circle me-2"
-                            style="width: 40px; height: 40px; object-fit: cover; border: 2px solid #5a4ad1;">
+                            style="width: 40px; height: 40px; object-fit: cover; border: 2px solid #28a745;">
                     <?php else: ?>
                         <!-- Default Icon with Brand Purple Background -->
                         <div class="rounded-circle me-2 d-flex align-items-center justify-content-center"
-                            style="width: 40px; height: 40px; background-color: #5a4ad1;">
+                            style="width: 40px; height: 40px; background-color: #28a745;">
                             <i class="fas fa-user text-white"></i>
                         </div>
                     <?php endif; ?>
@@ -64,7 +64,7 @@ if (isset($pdo) && isset($_SESSION['user_id'])) {
                 <ul class="dropdown-menu dropdown-menu-end shadow border-0" aria-labelledby="userDropdown" style="border-radius: 8px; margin-top: 10px;">
                     <li>
                         <a class="dropdown-item py-2" href="<?php echo ($current_dir == 'department') ? 'profile.php' : 'department/profile.php'; ?>">
-                            <i class="fas fa-user me-2" style="color: #5a4ad1;"></i>
+                            <i class="fas fa-user me-2" style="color: #28a745;"></i>
                             Profile
                         </a>
                     </li>

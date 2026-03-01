@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter a valid email address.';
     } else {
         try {
-            // Check if user exists and is active
+           
             $stmt = $pdo->prepare("SELECT id, first_name, email FROM users WHERE email = ? AND is_active = 1");
             $stmt->execute([$email]);
             $user = $stmt->fetch();
@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $success = 'If that email is registered, a verification code has been sent.';
 
             if ($user) {
-                // Create password_resets table if not exists
+              
                 $pdo->exec("
                     CREATE TABLE IF NOT EXISTS password_resets (
                         id INT AUTO_INCREMENT PRIMARY KEY,

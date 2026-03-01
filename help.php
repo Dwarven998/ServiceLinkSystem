@@ -1,6 +1,7 @@
 <?php
 require_once 'config/session.php';
 require_once 'config/database.php';
+require_once 'includes/functions.php';
 
 // Check if user is logged in
 if (!isset($_SESSION['user_id'])) {
@@ -194,7 +195,7 @@ $user_role = $_SESSION['user_role'];
                                                 </ol>
                                                 <p>You'll receive a ticket number and can track progress in "My Tickets".</p>
                                             <?php else: ?>
-                                                <p>As a <?php echo ucfirst(str_replace('_', ' ', $user_role)); ?>, you can view and manage tickets through the Tickets section in the sidebar.</p>
+                                                <p>As a <?php echo getRoleDisplayName($user_role); ?>, you can view and manage tickets through the Tickets section in the sidebar.</p>
                                             <?php endif; ?>
                                         </div>
                                     </div>
@@ -289,7 +290,7 @@ $user_role = $_SESSION['user_role'];
                                     </h2>
                                     <div id="collapse6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                                         <div class="accordion-body">
-                                            <p>As a <?php echo ucfirst(str_replace('_', ' ', $user_role)); ?>, you can:</p>
+                                            <p>As a <?php echo getRoleDisplayName($user_role); ?>, you can:</p>
                                             <ul>
                                                 <li><strong>View Tickets:</strong> See all tickets in your department/system</li>
                                                 <li><strong>Assign Tickets:</strong> Assign tickets to appropriate staff members</li>

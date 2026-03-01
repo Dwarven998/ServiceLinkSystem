@@ -28,6 +28,7 @@ CREATE TABLE users (
     password_hash VARCHAR(255),
     google_id VARCHAR(255) UNIQUE,
     role ENUM('admin', 'department_admin', 'staff', 'user') DEFAULT 'user',
+    user_type VARCHAR(50) NULL COMMENT 'For staff: MIS, Labtech, Utility, Maintenance',
     department_id INT,
     campus_id INT,
     year_level ENUM('1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year', 'Graduate', 'Faculty', 'Staff') DEFAULT '1st Year',
@@ -749,27 +750,27 @@ INSERT INTO users (user_number, first_name, last_name, email, password_hash, rol
 INSERT INTO users (user_number, first_name, last_name, email, password_hash, role, department_id, year_level, is_active, email_verified) VALUES
 -- IT Department Head and Staff
 ('DEPT001', 'John', 'Smith', 'john.smith@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'department_admin', 1, 'Staff', TRUE, TRUE),
-('STAFF001', 'Alice', 'Johnson', 'alice.johnson@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 1, 'Staff', TRUE, TRUE),
-('STAFF002', 'Bob', 'Wilson', 'bob.wilson@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 1, 'Staff', TRUE, TRUE),
+('USER001', 'Alice', 'Johnson', 'alice.johnson@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 1, 'Staff', TRUE, TRUE),
+('USER002', 'Bob', 'Wilson', 'bob.wilson@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 1, 'Staff', TRUE, TRUE),
 
 -- Facilities Management Head and Staff
 ('DEPT002', 'Maria', 'Garcia', 'maria.garcia@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'department_admin', 2, 'Staff', TRUE, TRUE),
-('STAFF003', 'David', 'Brown', 'david.brown@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 2, 'Staff', TRUE, TRUE),
+('USER003', 'David', 'Brown', 'david.brown@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 2, 'Staff', TRUE, TRUE),
 
 -- Academic Affairs Head
 ('DEPT003', 'Sarah', 'Davis', 'sarah.davis@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'department_admin', 3, 'Faculty', TRUE, TRUE),
-('STAFF004', 'Michael', 'Miller', 'michael.miller@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 3, 'Faculty', TRUE, TRUE),
+('USER004', 'Michael', 'Miller', 'michael.miller@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 3, 'Faculty', TRUE, TRUE),
 
 -- Student Affairs Head
 ('DEPT004', 'Jennifer', 'Taylor', 'jennifer.taylor@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'department_admin', 4, 'Staff', TRUE, TRUE),
-('STAFF005', 'Robert', 'Anderson', 'robert.anderson@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 4, 'Staff', TRUE, TRUE),
+('USER005', 'Robert', 'Anderson', 'robert.anderson@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 4, 'Staff', TRUE, TRUE),
 
 -- HR Head
 ('DEPT005', 'Lisa', 'Thomas', 'lisa.thomas@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'department_admin', 5, 'Staff', TRUE, TRUE),
 
 -- Library Services Head
 ('DEPT006', 'James', 'Jackson', 'james.jackson@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'department_admin', 6, 'Faculty', TRUE, TRUE),
-('STAFF006', 'Emily', 'White', 'emily.white@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 6, 'Staff', TRUE, TRUE),
+('USER006', 'Emily', 'White', 'emily.white@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'staff', 6, 'Staff', TRUE, TRUE),
 
 -- Security Head
 ('DEPT007', 'William', 'Harris', 'william.harris@servicelink.com', '$2y$10$E4YW2vF5jyO4XzLJAqHCm.1rEzHGQ0rY7HIgp0h6wmRaq2/1bgJ9W', 'department_admin', 7, 'Staff', TRUE, TRUE),

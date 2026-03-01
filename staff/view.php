@@ -18,7 +18,7 @@ if (!$ticket_id) {
     exit;
 }
 
-// Get ticket details - Strictly scoped to tickets REQUESTED by this user
+// Get ticket details 
 $ticket = null;
 try {
     $stmt = $pdo->prepare("
@@ -109,52 +109,28 @@ $current_progress = $progress_steps[$ticket['status']] ?? 0;
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --sidebar-width: 260px;
-            --navbar-height: 70px;
             --primary-color: #5a4ad1;
             --bg-color: #f4f7fa;
         }
 
         html,
         body {
-            height: 100%;
-            overflow: hidden;
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
             background-color: var(--bg-color);
-        }
-
-        body {
-            font-family: 'Inter', sans-serif;
             margin: 0;
             padding: 0;
-        }
-
-        .navbar {
-            height: var(--navbar-height);
-            position: fixed;
-            top: 0;
-            right: 0;
-            left: 0;
-            z-index: 1030;
-            background: rgba(255, 255, 255, 0.95) !important;
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            font-family: 'Inter', sans-serif;
         }
 
         .dashboard-content {
-            margin-top: var(--navbar-height);
-            margin-left: var(--sidebar-width);
-            padding: 1.25rem 1.5rem;
-            height: calc(100vh - var(--navbar-height));
             display: flex;
             flex-direction: column;
-            overflow: hidden;
-            transition: margin-left 0.3s ease;
         }
 
         .scrollable-area {
             flex-grow: 1;
-            overflow-y: auto;
-            min-height: 0;
             padding-right: 5px;
         }
 
@@ -211,12 +187,6 @@ $current_progress = $progress_steps[$ticket['status']] ?? 0;
             border-radius: 10px;
             transition: width 0.6s ease;
         }
-
-        @media (max-width: 991.98px) {
-            .dashboard-content {
-                margin-left: 0;
-            }
-        }
     </style>
 </head>
 
@@ -269,7 +239,7 @@ $current_progress = $progress_steps[$ticket['status']] ?? 0;
                                         <div><?php echo htmlspecialchars($ticket['location_name'] ?: 'N/A'); ?></div>
                                     </div>
                                     <div class="col-md-4">
-                                        <div class="text-muted fw-bold">Department</div>
+                                        <div class="text-muted fw-bold">Category</div>
                                         <div><?php echo htmlspecialchars($ticket['department_name'] ?: 'N/A'); ?></div>
                                     </div>
                                 </div>
@@ -290,12 +260,22 @@ $current_progress = $progress_steps[$ticket['status']] ?? 0;
                                 </div>
                                 <div class="card-body p-4 pt-0">
                                     <div class="row g-3">
-                                        <?php foreach (array_merge($attachments, $proof_attachments) as $att): ?>
+                                        <?php foreach (array_merge($attachments, $proof_attachments) as $att):
+                                            $att_path = '../' . $att['file_path'];
+                                            $att_name = $att['original_filename'];
+                                            $is_img = ($att['attachment_type'] ?? '') === 'image';
+
+                                            // Safely encode to JSON for flawless Javascript parameter injection
+                                            $js_path = htmlspecialchars(json_encode($att_path), ENT_QUOTES, 'UTF-8');
+                                            $js_name = htmlspecialchars(json_encode($att_name), ENT_QUOTES, 'UTF-8');
+
+                                            $att_path_esc = htmlspecialchars($att_path, ENT_QUOTES, 'UTF-8');
+                                            $att_name_esc = htmlspecialchars($att_name, ENT_QUOTES, 'UTF-8');
+                                        ?>
                                             <div class="col-sm-4 col-md-3">
-                                                <div class="card h-100 border bg-light text-center p-2 rounded-3" onclick="showImageModal('../<?php echo htmlspecialchars($att['file_path']); ?>', '<?php echo htmlspecialchars($att['original_filename']); ?>')" style="cursor: pointer;">
-                                                    <?php if ($att['attachment_type'] == 'image'): ?><img src="../<?php echo htmlspecialchars($att['file_path']); ?>" class="img-fluid rounded mb-2" style="height: 60px; object-fit: cover;">
-                                                    <?php else: ?><i class="fas fa-file-alt fa-2x text-muted mb-2 pt-2"></i><?php endif; ?>
-                                                    <div class="small text-truncate text-dark fw-medium" style="font-size: 0.6rem;"><?php echo htmlspecialchars($att['original_filename']); ?></div>
+                                                <div class="card h-100 border bg-light text-center p-2 rounded-3" style="cursor: pointer;" <?php if ($is_img): ?>onclick="showImageModal(<?php echo $js_path; ?>, <?php echo $js_name; ?>)" <?php else: ?>onclick="window.open(<?php echo $js_path; ?>, '_blank')" <?php endif; ?>>
+                                                    <?php if ($is_img): ?><img src="<?php echo $att_path_esc; ?>" class="img-fluid rounded mb-2" style="height: 60px; object-fit: cover;" alt=""><?php else: ?><i class="fas fa-file-alt fa-2x text-muted mb-2 pt-2"></i><?php endif; ?>
+                                                    <div class="small text-truncate text-dark fw-medium" style="font-size: 0.6rem;"><?php echo $att_name_esc; ?></div>
                                                 </div>
                                             </div>
                                         <?php endforeach; ?>
@@ -383,7 +363,13 @@ $current_progress = $progress_steps[$ticket['status']] ?? 0;
         function showImageModal(src, title) {
             document.getElementById('imageModalImg').src = src;
             document.getElementById('imageModalTitle').textContent = title;
-            new bootstrap.Modal(document.getElementById('imageModal')).show();
+
+            const modalEl = document.getElementById('imageModal');
+            let modal = bootstrap.Modal.getInstance(modalEl);
+            if (!modal) {
+                modal = new bootstrap.Modal(modalEl);
+            }
+            modal.show();
         }
         document.addEventListener('DOMContentLoaded', () => {
             document.body.style.opacity = '1';

@@ -1,9 +1,7 @@
 <?php
-// Get current page for active menu highlighting
 $current_page = basename($_SERVER['PHP_SELF']);
 $current_dir = basename(dirname($_SERVER['PHP_SELF']));
 
-// Determine the base path for links
 $base_path = '';
 if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == 'staff' || $current_dir == 'student') {
     $base_path = '../';
@@ -14,11 +12,9 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
 
 <nav id="sidebarMenu" class="dashboard-sidebar">
     <div class="pt-3 pb-5">
-        <!-- User Profile Section -->
         <div class="text-center mb-4 p-4 border-bottom border-light">
             <div class="mb-3 position-relative d-inline-block">
                 <?php
-                // Get user profile picture from database
                 $profile_picture = null;
                 try {
                     $stmt = $pdo->prepare("SELECT profile_picture FROM users WHERE id = ?");
@@ -26,7 +22,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                     $user = $stmt->fetch();
                     $profile_picture = $user['profile_picture'] ?? null;
                 } catch (PDOException $e) {
-                    // Fallback to session if database fails
                     $profile_picture = $_SESSION['profile_picture'] ?? null;
                 }
 
@@ -43,13 +38,18 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
             </div>
             <h6 class="text-dark fw-bold mb-1"><?php echo htmlspecialchars($_SESSION['user_name']); ?></h6>
             <small class="text-muted fw-medium badge bg-light text-secondary border mt-1 px-2 py-1">
-                <?php echo ucfirst(str_replace('_', ' ', $_SESSION['user_role'])); ?>
+                <?php
+                $role = $_SESSION['user_role'];
+                if ($role === 'admin' || $role === 'superadmin') {
+                    echo 'System Admin';
+                } else {
+                    echo getRoleDisplayName($role);
+                }
+                ?>
             </small>
         </div>
 
-        <!-- Navigation Menu -->
         <ul class="nav flex-column sidebar-nav">
-            <!-- Dashboard -->
             <li class="nav-item">
                 <a class="nav-link <?php echo ($current_page == 'dashboard.php') ? 'active' : ''; ?>"
                     href="<?php
@@ -65,7 +65,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                                     echo ($current_dir == 'staff') ? 'dashboard.php' : 'staff/dashboard.php';
                                     break;
                                 default:
-                                    // Employee-only system; non-employee roles should not reach here
                                     echo ($current_dir == 'admin') ? 'dashboard.php' : 'admin/dashboard.php';
                                     break;
                             }
@@ -75,7 +74,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                 </a>
             </li>
 
-            <!-- Tickets Section (single link for superadmin/admin - all statuses shown on tickets page) -->
             <li class="nav-item">
                 <a class="nav-link <?php
                                     $is_main_tickets = ($current_page == 'tickets.php' && in_array($_SESSION['user_role'], ['superadmin', 'admin', 'department_admin', 'staff'], true));
@@ -128,10 +126,8 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                 </a>
             </li>
 
-            <!-- Divider -->
             <hr class="my-3 mx-4 text-secondary opacity-25">
 
-            <!-- Reports Section -->
             <li class="nav-item">
                 <a class="nav-link <?php echo ($current_dir == 'reports' || $current_page == 'reports.php') ? 'active' : ''; ?>"
                     href="<?php
@@ -156,7 +152,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                 </a>
             </li>
 
-            <!-- Admin Section (Manage Users only - no Campuses, Departments, System Settings in sidebar) -->
             <?php if (in_array($_SESSION['user_role'], ['admin', 'superadmin'], true)): ?>
                 <li class="nav-item">
                     <a class="nav-link <?php echo ($current_page == 'users.php') ? 'active' : ''; ?>"
@@ -167,7 +162,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                 </li>
             <?php endif; ?>
 
-            <!-- Department Admin Section (FIXED: Added the active class check here) -->
             <?php if ($_SESSION['user_role'] == 'department_admin'): ?>
                 <li class="nav-item">
                     <a class="nav-link <?php echo ($current_page == 'staff.php') ? 'active' : ''; ?>"
@@ -178,7 +172,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                 </li>
             <?php endif; ?>
 
-            <!-- Profile -->
             <li class="nav-item">
                 <a class="nav-link <?php echo ($current_page == 'profile.php') ? 'active' : ''; ?>"
                     href="<?php
@@ -203,10 +196,8 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                 </a>
             </li>
 
-            <!-- Divider -->
             <hr class="my-3 mx-4 text-secondary opacity-25">
 
-            <!-- Logout -->
             <li class="nav-item">
                 <a class="nav-link text-danger <?php echo ($current_page == 'logout.php') ? 'active' : ''; ?>"
                     href="<?php echo ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == 'staff' || $current_dir == 'student') ? '../logout.php' : 'logout.php'; ?>"
@@ -217,7 +208,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
             </li>
         </ul>
 
-        <!-- System Status (for admins) -->
         <?php if (in_array($_SESSION['user_role'], ['admin', 'superadmin'], true)): ?>
             <div class="mt-4 p-3 bg-light border border-light rounded-4 mx-3 shadow-sm">
                 <h6 class="text-dark fw-bold mb-2 d-flex align-items-center">
@@ -227,13 +217,10 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
                 <div class="small text-muted fw-medium lh-lg">
                     <?php
                     try {
-                        // Get system stats
                         $stmt = $pdo->query("SELECT COUNT(*) as total FROM tickets WHERE DATE(created_at) = CURDATE()");
                         $today_tickets = $stmt->fetch()['total'];
-
                         $stmt = $pdo->query("SELECT COUNT(*) as total FROM users WHERE is_active = 1");
                         $active_users = $stmt->fetch()['total'];
-
                         echo "<div class='d-flex justify-content-between'><span>Today's Tickets:</span> <span class='text-dark fw-bold'>{$today_tickets}</span></div>";
                         echo "<div class='d-flex justify-content-between'><span>Active Users:</span> <span class='text-dark fw-bold'>{$active_users}</span></div>";
                     } catch (PDOException $e) {
@@ -246,14 +233,7 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
     </div>
 </nav>
 
-<!-- Mobile Menu Toggle (Kept for fallback, though main nav handles it) -->
-<button class="navbar-toggler d-md-none bg-white border shadow-sm p-2 rounded" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu"
-    style="position: fixed; top: 12px; left: 15px; z-index: 1050; border-color: rgba(0,0,0,0.1);">
-    <i class="fas fa-bars text-secondary"></i>
-</button>
-
 <style>
-    /* UI Enhancements for Sidebar Links */
     .sidebar-nav .nav-link {
         color: #6c757d;
         border-radius: 0.5rem;
@@ -274,7 +254,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
     .sidebar-nav .nav-link:hover {
         background-color: #f8f9fa;
         color: #5a4ad1;
-        /* Primary color to match dashboard */
     }
 
     .sidebar-nav .nav-link.active {
@@ -288,7 +267,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
         color: #dc3545 !important;
     }
 
-    /* Force mobile sidebar behavior */
     @media (max-width: 768px) {
         #sidebarMenu {
             position: fixed !important;
@@ -301,20 +279,19 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
             z-index: 1040 !important;
             overflow-y: auto !important;
             display: block !important;
+            background: white;
         }
 
         #sidebarMenu.show {
             transform: translateX(0) !important;
         }
 
-        /* Ensure sidebar doesn't interfere with content on mobile */
         .dashboard-content {
             margin-left: 0 !important;
             width: 100% !important;
         }
     }
 
-    /* Desktop sidebar styles */
     @media (min-width: 769px) {
         #sidebarMenu {
             position: fixed !important;
@@ -326,6 +303,8 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
             z-index: 1040 !important;
             overflow-y: auto !important;
             display: block !important;
+            background: white;
+            border-right: 1px solid rgba(0, 0, 0, 0.05);
         }
 
         .dashboard-content {
@@ -337,7 +316,6 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
         }
     }
 
-    /* Custom Scrollbar for Sidebar */
     #sidebarMenu::-webkit-scrollbar {
         width: 6px;
     }
@@ -355,98 +333,3 @@ if ($current_dir == 'admin' || $current_dir == 'department' || $current_dir == '
         background: rgba(0, 0, 0, 0.2);
     }
 </style>
-
-<script>
-    // Mobile sidebar toggle functionality
-    document.addEventListener('DOMContentLoaded', function() {
-        const sidebar = document.getElementById('sidebarMenu');
-
-        if (sidebar) {
-            // Restore sidebar scroll position (with delay to ensure page is fully loaded)
-            setTimeout(function() {
-                const savedScrollPosition = localStorage.getItem('sidebarScrollPosition');
-                if (savedScrollPosition && !isNaN(savedScrollPosition)) {
-                    // Restore scroll position smoothly without animation
-                    sidebar.style.scrollBehavior = 'auto';
-                    sidebar.scrollTop = parseInt(savedScrollPosition);
-                    // Reset scroll behavior after restoration
-                    setTimeout(() => {
-                        sidebar.style.scrollBehavior = 'smooth';
-                    }, 50);
-                }
-            }, 100);
-
-            // Save sidebar scroll position when scrolling (throttled)
-            let scrollTimeout;
-            sidebar.addEventListener('scroll', function() {
-                clearTimeout(scrollTimeout);
-                scrollTimeout = setTimeout(function() {
-                    localStorage.setItem('sidebarScrollPosition', sidebar.scrollTop);
-                }, 150);
-            });
-
-            // Save scroll position when clicking nav links (NO ANIMATIONS)
-            const navLinks = sidebar.querySelectorAll('.nav-link');
-            navLinks.forEach(link => {
-                link.addEventListener('click', function(e) {
-                    // Only save position for navigation links, not form submissions
-                    if (!this.closest('form')) {
-                        localStorage.setItem('sidebarScrollPosition', sidebar.scrollTop);
-                    }
-
-                    // Close sidebar on mobile after saving position
-                    if (window.innerWidth <= 768) {
-                        sidebar.classList.remove('show');
-                        const overlay = document.querySelector('.sidebar-overlay');
-                        if (overlay) overlay.classList.remove('show');
-                    }
-                });
-            });
-
-            // Ensure sidebar starts hidden on mobile
-            if (window.innerWidth <= 768) {
-                sidebar.classList.remove('show');
-            }
-
-            // Create overlay if it doesn't exist
-            let overlay = document.querySelector('.sidebar-overlay');
-            if (!overlay) {
-                overlay = document.createElement('div');
-                overlay.className = 'sidebar-overlay';
-                document.body.appendChild(overlay);
-            }
-
-            // Toggle function for mobile menu
-            window.toggleSidebar = function() {
-                sidebar.classList.toggle('show');
-                overlay.classList.toggle('show');
-            };
-
-            // Close sidebar when clicking on overlay
-            overlay.addEventListener('click', function() {
-                sidebar.classList.remove('show');
-                overlay.classList.remove('show');
-            });
-
-            // Handle window resize
-            window.addEventListener('resize', function() {
-                if (window.innerWidth > 768) {
-                    sidebar.classList.remove('show');
-                    overlay.classList.remove('show');
-                }
-            });
-
-            // Save scroll position before page unload (only for navigation)
-            window.addEventListener('beforeunload', function(e) {
-                // Don't save position if it's a form submission
-                if (!e.target.activeElement || e.target.activeElement.type !== 'submit') {
-                    localStorage.setItem('sidebarScrollPosition', sidebar.scrollTop);
-                }
-            });
-        }
-
-        // Ensure main page can scroll properly
-        document.body.style.overflow = 'auto';
-        document.documentElement.style.overflow = 'auto';
-    });
-</script>

@@ -3,7 +3,7 @@ require_once '../config/session.php';
 require_once '../config/database.php';
 require_once '../includes/functions.php';
 
-// Check if user is staff
+
 if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] != 'staff') {
     header('Location: ../login.php');
     exit;
@@ -11,29 +11,28 @@ if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] != 'staff') {
 
 $user_id = $_SESSION['user_id'];
 
-// Handle mark as read
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['mark_read']) && isset($_POST['notification_id'])) {
     try {
         $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1, read_at = NOW() WHERE id = ? AND user_id = ?");
         $stmt->execute([$_POST['notification_id'], $user_id]);
-        // Stay on page to show updated list
+       
     } catch (PDOException $e) {
-        // Handle error silently
+        
     }
 }
 
-// Handle mark all as read
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['mark_all_read'])) {
     try {
         $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1, read_at = NOW() WHERE user_id = ? AND is_read = 0");
         $stmt->execute([$user_id]);
-        // Stay on page to show updated list
     } catch (PDOException $e) {
-        // Handle error silently
+       
     }
 }
 
-// Get notifications - Filtered strictly by the logged-in user's ID AND only for tickets they requested
+
 $notifications = [];
 try {
     $stmt = $pdo->prepare("
@@ -47,11 +46,10 @@ try {
     $stmt->execute([$user_id, $user_id]);
     $notifications = $stmt->fetchAll();
 } catch (PDOException $e) {
-    // Basic recovery if table issues occur (logic from your snippet)
+
     $notifications = [];
 }
 
-// Get unread count for the logged-in user's own requests
 $unread_count = 0;
 try {
     $stmt = $pdo->prepare("
@@ -78,55 +76,9 @@ try {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
-        :root {
-            --sidebar-width: 260px;
-            --navbar-height: 70px;
-            --primary-color: #5a4ad1;
-            --bg-color: #f4f7fa;
-        }
-
-        html,
-        body {
-            height: 100%;
-            overflow: hidden;
-            background-color: var(--bg-color);
-        }
-
-        body {
-            font-family: 'Inter', sans-serif;
-            margin: 0;
-            padding: 0;
-        }
-
-        .navbar {
-            height: var(--navbar-height);
-            position: fixed;
-            top: 0;
-            right: 0;
-            left: 0;
-            z-index: 1030;
-            background: rgba(255, 255, 255, 0.95) !important;
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-        }
-
-        .dashboard-content {
-            margin-top: var(--navbar-height);
-            margin-left: var(--sidebar-width);
-            padding: 1.25rem 1.5rem;
-            transition: margin-left 0.3s ease;
-            height: calc(100vh - var(--navbar-height));
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        @media (max-width: 991.98px) {
-            .dashboard-content {
-                margin-left: 0;
-                padding: 1rem;
-            }
-        }
+        :root { --primary-color: #5a4ad1; --bg-color: #f4f7fa; }
+        html, body { height: 100%; overflow: hidden; background-color: var(--bg-color); margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        .dashboard-content { display: flex; flex-direction: column; overflow: hidden; }
 
         .scrollable-wrapper {
             flex-grow: 1;
@@ -186,7 +138,7 @@ try {
         <?php include 'includes/sidebar.php'; ?>
 
         <main class="dashboard-content">
-            <!-- Header (Fixed) -->
+            
             <div class="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
                 <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center">
                     <i class="fas fa-bell text-success me-2"></i>
@@ -206,7 +158,7 @@ try {
                 </div>
             </div>
 
-            <!-- Scrollable Area -->
+          
             <div class="scrollable-wrapper custom-scrollbar pb-3">
                 <?php if (empty($notifications)): ?>
                     <div class="text-center py-5 bg-white rounded-4 shadow-sm">

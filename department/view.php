@@ -3,7 +3,6 @@ require_once '../config/session.php';
 require_once '../config/database.php';
 require_once '../includes/functions.php';
 
-// Check if user is department admin
 if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] != 'department_admin') {
     header('Location: ../login.php');
     exit;
@@ -19,15 +18,17 @@ if (!$ticket_id) {
     exit;
 }
 
-// Get ticket details - department admin can access tickets in their department
 $ticket = null;
 try {
     $stmt = $pdo->prepare("
         SELECT t.*, sc.name as category_name, ssc.name as subcategory_name, d.name as department_name,
-               l.name as location_name, l.building, l.floor, l.room, c.name as campus_name,
+               l.name as location_name, l.building, l.floor, l.room, 
+               lc.name as location_campus_name,
                CONCAT(requester.first_name, ' ', requester.last_name) as requester_name,
                requester.email as requester_email, requester.phone_number as requester_phone,
-               requester.user_number, requester.year_level,
+               requester.user_number as requester_id_number, 
+               requester.user_type as requester_user_type,
+               rc.name as requester_campus_name,
                requester.profile_picture as requester_profile,
                CONCAT(staff.first_name, ' ', staff.last_name) as assigned_staff_name,
                staff.email as assigned_staff_email
@@ -36,12 +37,13 @@ try {
         LEFT JOIN service_subcategories ssc ON t.subcategory_id = ssc.id
         LEFT JOIN departments d ON t.department_id = d.id
         LEFT JOIN locations l ON t.location_id = l.id
-        LEFT JOIN campuses c ON l.campus_id = c.id
+        LEFT JOIN campuses lc ON l.campus_id = lc.id
         LEFT JOIN users requester ON t.requester_id = requester.id
+        LEFT JOIN campuses rc ON requester.campus_id = rc.id
         LEFT JOIN users staff ON t.assigned_to = staff.id
-        WHERE t.id = ? AND t.department_id = ?
+        WHERE t.id = ? AND t.assigned_to = ?
     ");
-    $stmt->execute([$ticket_id, $department_id]);
+    $stmt->execute([$ticket_id, $user_id]);
     $ticket = $stmt->fetch();
 
     if (!$ticket) {
@@ -53,7 +55,6 @@ try {
     exit;
 }
 
-// Get ticket attachments
 $attachments = [];
 try {
     $stmt = $pdo->prepare("
@@ -84,7 +85,6 @@ try {
     $proof_attachments = [];
 }
 
-// Get ticket comments
 $comments = [];
 try {
     $stmt = $pdo->prepare("
@@ -101,7 +101,6 @@ try {
     $comments = [];
 }
 
-// Handle comment submission
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['comment'])) {
     $comment = trim($_POST['comment']);
     $is_internal = isset($_POST['is_internal']) ? 1 : 0;
@@ -117,7 +116,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['comment'])) {
     }
 }
 
-// Handle status update (Removed manual assignment logic)
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
     $new_status = $_POST['status'];
     $notes = trim($_POST['notes'] ?? '');
@@ -250,27 +248,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
 </head>
 
 <body>
-    <?php include 'includes/top_nav.php'; ?>
+    <?php include '../includes/top_nav.php'; ?>
     <div class="container-fluid p-0">
-        <?php include 'includes/sidebar.php'; ?>
+        <?php include '../includes/sidebar.php'; ?>
         <main class="dashboard-content">
             <div class="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
-                <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center">
-                    <i class="fas fa-shield-alt text-success me-2"></i> Admin Control
-                </h1>
-                <div class="d-flex gap-2">
-                    <a href="tickets.php" class="btn btn-sm btn-light border rounded-3 text-secondary fw-medium px-3"><i class="fas fa-arrow-left me-1"></i> Back to Log</a>
-                </div>
+                <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center"><i class="fas fa-shield-alt text-success me-2"></i> Admin Control</h1>
+                <div class="d-flex gap-2"><a href="tickets.php" class="btn btn-sm btn-light border rounded-3 text-secondary fw-medium px-3"><i class="fas fa-arrow-left me-1"></i> Back to Log</a></div>
             </div>
 
-            <?php if (isset($error)): ?>
-                <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-3 flex-shrink-0"><?php echo htmlspecialchars($error); ?></div>
-            <?php endif; ?>
+            <?php if (isset($error)): ?><div class="alert alert-danger border-0 shadow-sm rounded-3 mb-3 flex-shrink-0"><?php echo htmlspecialchars($error); ?></div><?php endif; ?>
 
             <div class="scrollable-area custom-scrollbar">
                 <div class="row g-4">
                     <div class="col-lg-8">
-                        <!-- Ticket Summary -->
                         <div class="card shadow-sm mb-4">
                             <div class="card-body p-4">
                                 <div class="d-flex justify-content-between border-bottom pb-3 mb-3 align-items-start">
@@ -278,16 +269,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
                                         <h4 class="fw-bold text-dark mb-1"><?php echo htmlspecialchars($ticket['title']); ?></h4>
                                         <div class="text-muted small">Ticket Number: <span class="fw-bold text-primary">#<?php echo htmlspecialchars($ticket['ticket_number']); ?></span></div>
                                     </div>
-                                    <div class="text-end">
-                                        <span class="badge bg-<?php echo getStatusColor($ticket['status']); ?> rounded-pill px-3"><?php echo ucfirst(str_replace('_', ' ', $ticket['status'])); ?></span>
-                                    </div>
+                                    <div class="text-end"><span class="badge bg-<?php echo getStatusColor($ticket['status']); ?> rounded-pill px-3"><?php echo ucfirst(str_replace('_', ' ', $ticket['status'])); ?></span></div>
                                 </div>
                                 <h6 class="text-muted small fw-bold text-uppercase mb-2">Description</h6>
                                 <p class="text-dark lh-base small mb-4" style="white-space: pre-wrap;"><?php echo htmlspecialchars($ticket['description']); ?></p>
                                 <div class="row g-3 p-3 bg-light rounded-3 border">
                                     <div class="col-md-4">
                                         <div class="text-muted small fw-bold text-uppercase">Campus</div>
-                                        <div class="text-dark small fw-medium"><?php echo htmlspecialchars($ticket['campus_name'] ?: 'N/A'); ?></div>
+                                        <div class="text-dark small fw-medium"><?php echo htmlspecialchars($ticket['requester_campus_name'] ?: 'N/A'); ?></div>
                                     </div>
                                     <div class="col-md-4">
                                         <div class="text-muted small fw-bold text-uppercase">Room</div>
@@ -301,7 +290,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
                             </div>
                         </div>
 
-                        <!-- Attachments -->
                         <?php if (!empty($attachments) || !empty($proof_attachments)): ?>
                             <div class="card shadow-sm mb-4">
                                 <div class="card-header bg-white border-0">
@@ -312,9 +300,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
                                         <?php foreach (array_merge($attachments, $proof_attachments) as $att): ?>
                                             <div class="col-sm-4 col-md-3">
                                                 <div class="card h-100 border bg-light text-center p-2 rounded-3" onclick="showImageModal('../<?php echo htmlspecialchars($att['file_path']); ?>', '<?php echo htmlspecialchars($att['original_filename']); ?>')" style="cursor: pointer;">
-                                                    <?php if ($att['attachment_type'] == 'image'): ?>
-                                                        <img src="../<?php echo htmlspecialchars($att['file_path']); ?>" class="img-fluid rounded mb-2" style="height: 60px; object-fit: cover;">
-                                                    <?php else: ?><i class="fas fa-file-alt fa-2x text-muted mb-2 pt-2"></i><?php endif; ?>
+                                                    <?php if ($att['attachment_type'] == 'image'): ?><img src="../<?php echo htmlspecialchars($att['file_path']); ?>" class="img-fluid rounded mb-2" style="height: 60px; object-fit: cover;"><?php else: ?><i class="fas fa-file-alt fa-2x text-muted mb-2 pt-2"></i><?php endif; ?>
                                                     <div class="small text-truncate text-dark fw-medium" style="font-size: 0.65rem;"><?php echo htmlspecialchars($att['original_filename']); ?></div>
                                                 </div>
                                             </div>
@@ -324,7 +310,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
                             </div>
                         <?php endif; ?>
 
-                        <!-- Thread -->
                         <div class="card shadow-sm mb-4">
                             <div class="card-header bg-white border-0">
                                 <h6 class="mb-0 fw-bold small text-uppercase">Communication Thread</h6>
@@ -333,18 +318,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
                                 <?php foreach ($comments as $comment): $is_own = $comment['user_id'] == $user_id; ?>
                                     <div class="comment-bubble <?php echo $is_own ? 'own' : ''; ?>">
                                         <div class="text-dark small"><?php echo nl2br(htmlspecialchars($comment['comment'])); ?></div>
-                                        <div class="comment-meta">
-                                            <?php if (!$is_own): ?><strong><?php echo htmlspecialchars($comment['user_name']); ?></strong><?php endif; ?>
-                                            <span><?php echo timeAgo($comment['created_at']); ?></span>
-                                            <?php if ($comment['is_internal']): ?><span class="badge bg-warning text-dark px-2">Internal Note</span><?php endif; ?>
-                                        </div>
+                                        <div class="comment-meta"><?php if (!$is_own): ?><strong><?php echo htmlspecialchars($comment['user_name']); ?></strong><?php endif; ?><span><?php echo timeAgo($comment['created_at']); ?></span><?php if ($comment['is_internal']): ?><span class="badge bg-warning text-dark px-2">Internal Note</span><?php endif; ?></div>
                                     </div>
                                 <?php endforeach; ?>
                                 <form method="POST" class="mt-4 pt-3 border-top">
                                     <textarea class="form-control mb-2" name="comment" rows="2" placeholder="Post an update..." required></textarea>
                                     <div class="d-flex justify-content-between align-items-center">
-                                        <div class="form-check form-switch"><input type="checkbox" class="form-check-input" id="is_internal" name="is_internal"><label class="form-check-label small fw-medium" for="is_internal">Internal Note</label></div>
-                                        <button type="submit" class="btn btn-sm btn-primary px-4 rounded-pill">Submit Reply</button>
+                                        <div class="form-check form-switch"><input type="checkbox" class="form-check-input" id="is_internal" name="is_internal"><label class="form-check-label small fw-medium" for="is_internal">Internal Note</label></div><button type="submit" class="btn btn-sm btn-primary px-4 rounded-pill">Submit Reply</button>
                                     </div>
                                 </form>
                             </div>
@@ -352,67 +332,47 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
                     </div>
 
                     <div class="col-lg-4">
-                        <!-- Administrative Actions (Removed Assignment as per request) -->
                         <div class="card shadow-sm mb-4 border-top border-4 border-success">
                             <div class="card-header bg-white border-0">
                                 <h6 class="mb-0 fw-bold small text-uppercase"><i class="fas fa-tasks text-success me-2"></i>Actions</h6>
                             </div>
                             <div class="card-body p-4 pt-1">
                                 <form method="POST">
-                                    <div class="mb-3">
-                                        <label class="form-label small fw-bold">Ticket Priority</label>
-                                        <select class="form-select" name="priority">
+                                    <div class="mb-3"><label class="form-label small fw-bold">Ticket Priority</label><select class="form-select" name="priority">
                                             <option value="low" <?php echo $ticket['priority'] == 'low' ? 'selected' : ''; ?>>Low</option>
                                             <option value="medium" <?php echo $ticket['priority'] == 'medium' ? 'selected' : ''; ?>>Medium</option>
                                             <option value="high" <?php echo $ticket['priority'] == 'high' ? 'selected' : ''; ?>>High</option>
                                             <option value="emergency" <?php echo $ticket['priority'] == 'emergency' ? 'selected' : ''; ?>>Emergency</option>
-                                        </select>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label small fw-bold">Update Status</label>
-                                        <select class="form-select" name="status">
-                                            <?php $s = ['new', 'pending', 'assigned', 'on_hold', 'reopen', 'in_progress', 'resolved', 'closed']; ?>
-                                            <?php foreach ($s as $st): ?>
-                                                <option value="<?php echo $st; ?>" <?php echo ($ticket['status'] == $st) ? 'selected' : ''; ?>><?php echo ucfirst(str_replace('_', ' ', $st)); ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label small fw-bold">Admin Notes</label>
-                                        <textarea class="form-control" name="notes" rows="2" placeholder="Internal log notes..."></textarea>
-                                    </div>
+                                        </select></div>
+                                    <div class="mb-3"><label class="form-label small fw-bold">Update Status</label><select class="form-select" name="status"><?php $s = ['new', 'pending', 'assigned', 'on_hold', 'reopen', 'in_progress', 'resolved', 'closed'];
+                                                                                                                                                                foreach ($s as $st): ?><option value="<?php echo $st; ?>" <?php echo ($ticket['status'] == $st) ? 'selected' : ''; ?>><?php echo ucfirst(str_replace('_', ' ', $st)); ?></option><?php endforeach; ?></select></div>
+                                    <div class="mb-3"><label class="form-label small fw-bold">Admin Notes</label><textarea class="form-control" name="notes" rows="2" placeholder="Internal log notes..."></textarea></div>
                                     <button type="submit" name="update_status" class="btn btn-success w-100 fw-bold rounded-3 py-2 shadow-sm">Save Changes</button>
                                 </form>
                             </div>
                         </div>
 
-                        <!-- Requester Information -->
                         <div class="card shadow-sm mb-4">
                             <div class="card-body text-center p-4">
-                                <div class="mb-3">
-                                    <?php if ($ticket['requester_profile']): ?>
-                                        <img src="../<?php echo htmlspecialchars($ticket['requester_profile']); ?>" class="rounded-circle shadow-sm" style="width: 60px; height: 60px; object-fit: cover;">
-                                    <?php else: ?><div class="bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center shadow-sm" style="width: 60px; height: 60px;"><i class="fas fa-user fa-lg"></i></div><?php endif; ?>
-                                </div>
+                                <div class="mb-3"><?php if ($ticket['requester_profile']): ?><img src="../<?php echo htmlspecialchars($ticket['requester_profile']); ?>" class="rounded-circle shadow-sm" style="width: 60px; height: 60px; object-fit: cover;"><?php else: ?><div class="bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center shadow-sm" style="width: 60px; height: 60px;"><i class="fas fa-user fa-lg"></i></div><?php endif; ?></div>
                                 <h6 class="fw-bold text-dark mb-1 small"><?php echo htmlspecialchars($ticket['requester_name']); ?></h6>
                                 <p class="text-muted extra-small mb-3"><?php echo htmlspecialchars($ticket['requester_email']); ?></p>
                                 <div class="text-start extra-small border-top pt-3">
-                                    <div class="d-flex justify-content-between mb-2"><span class="text-muted">Staff/User ID:</span><span class="fw-medium">#<?php echo htmlspecialchars($ticket['user_number'] ?: 'N/A'); ?></span></div>
-                                    <div class="d-flex justify-content-between mb-2"><span class="text-muted">Phone:</span><span class="fw-medium"><?php echo htmlspecialchars($ticket['requester_phone'] ?: 'N/A'); ?></span></div>
-                                    <div class="d-flex justify-content-between"><span class="text-muted">Department:</span><span class="fw-medium"><?php echo htmlspecialchars($ticket['department_name']); ?></span></div>
+                                    <div class="d-flex justify-content-between mb-2"><span class="text-muted">Staff/User ID:</span><span class="fw-medium">#<?php echo htmlspecialchars($ticket['requester_id_number'] ?: 'N/A'); ?></span></div>
+                                    <div class="d-flex justify-content-between mb-2"><span class="text-muted">User Type:</span><span class="fw-medium"><?php echo htmlspecialchars($ticket['requester_user_type'] ?: 'N/A'); ?></span></div>
+                                    <div class="d-flex justify-content-between mb-2"><span class="text-muted">Campus:</span><span class="fw-medium"><?php echo htmlspecialchars($ticket['requester_campus_name'] ?: 'N/A'); ?></span></div>
+
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Status History -->
                         <div class="card shadow-sm">
                             <div class="card-header bg-white border-0">
                                 <h6 class="mb-0 fw-bold small text-uppercase">Status History</h6>
                             </div>
                             <div class="card-body p-0">
                                 <div class="list-group list-group-flush" style="max-height: 250px; overflow-y: auto;">
-                                    <?php
-                                    $stmt = $pdo->prepare("SELECT tsh.*, CONCAT(u.first_name, ' ', u.last_name) as name FROM ticket_status_history tsh LEFT JOIN users u ON tsh.changed_by = u.id WHERE tsh.ticket_id = ? ORDER BY tsh.created_at DESC");
+                                    <?php $stmt = $pdo->prepare("SELECT tsh.*, CONCAT(u.first_name, ' ', u.last_name) as name FROM ticket_status_history tsh LEFT JOIN users u ON tsh.changed_by = u.id WHERE tsh.ticket_id = ? ORDER BY tsh.created_at DESC");
                                     $stmt->execute([$ticket_id]);
                                     $history = $stmt->fetchAll();
                                     foreach ($history as $h): ?>
@@ -430,14 +390,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
         </main>
     </div>
 
-    <!-- Image Modal -->
     <div class="modal fade" id="imageModal" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content border-0">
                 <div class="modal-header border-0">
                     <h5 class="modal-title" id="imageModalTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body text-center"><img id="imageModalImg" src="" class="img-fluid rounded"></div>
+                <div class="modal-body text-center"><img id="imageModalImg" src="" class="img-fluid rounded shadow"></div>
             </div>
         </div>
     </div>

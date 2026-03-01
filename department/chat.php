@@ -187,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['message'])) {
                                         <div class="message-meta">
                                             <?php if (!$is_own): ?>
                                                 <strong><?php echo htmlspecialchars($msg['user_name']); ?></strong>
-                                                <span class="badge bg-secondary ms-1"><?php echo ucfirst(str_replace('_', ' ', $msg['user_role'])); ?></span>
+                                                <span class="badge bg-secondary ms-1"><?php echo getRoleDisplayName($msg['user_role']); ?></span>
                                                 <?php if ($msg['is_internal']): ?>
                                                     <span class="badge bg-warning ms-1">Internal</span>
                                                 <?php endif; ?>

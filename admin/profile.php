@@ -3,7 +3,7 @@ require_once '../config/session.php';
 require_once '../config/database.php';
 require_once '../includes/functions.php';
 
-// Check if user is admin
+
 if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] != 'admin') {
     header('Location: ../login.php');
     exit;
@@ -13,7 +13,7 @@ $user_id = $_SESSION['user_id'];
 $message = '';
 $error = '';
 
-// Handle form submission
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $first_name = trim($_POST['first_name']);
     $last_name = trim($_POST['last_name']);
@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 if (move_uploaded_file($_FILES['profile_picture']['tmp_name'], $upload_path)) {
                     $profile_picture_path = 'uploads/profiles/' . $new_filename;
 
-                    // Delete old profile picture if exists
+
                     $stmt = $pdo->prepare("SELECT profile_picture FROM users WHERE id = ?");
                     $stmt->execute([$user_id]);
                     $old_picture = $stmt->fetch()['profile_picture'];
@@ -64,22 +64,22 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
     }
 
-    // Validate required fields
+
     if (empty($first_name) || empty($last_name) || empty($email)) {
         $error = "Please fill in all required fields.";
     } else {
         try {
-            // Check if email is already taken by another user
+
             $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
             $stmt->execute([$email, $user_id]);
             if ($stmt->fetch()) {
                 $error = "Email address is already taken by another user.";
             } else {
-                // Prepare update query - use phone_number instead of phone
+
                 $update_fields = "first_name = ?, last_name = ?, email = ?, phone_number = ?, updated_at = NOW()";
                 $update_params = [$first_name, $last_name, $email, $phone];
 
-                // Add profile picture to update if uploaded
+
                 if ($profile_picture_path) {
                     $update_fields .= ", profile_picture = ?";
                     $update_params[] = $profile_picture_path;
@@ -87,18 +87,18 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
                 $update_params[] = $user_id;
 
-                // Update basic profile info
+
                 $stmt = $pdo->prepare("UPDATE users SET {$update_fields} WHERE id = ?");
                 $stmt->execute($update_params);
 
-                // Update session data
+
                 $_SESSION['user_name'] = $first_name . ' ' . $last_name;
                 $_SESSION['user_email'] = $email;
                 if ($profile_picture_path) {
                     $_SESSION['profile_picture'] = $profile_picture_path;
                 }
 
-                // Handle password change if provided
+
                 if (!empty($current_password) && !empty($new_password)) {
                     // Verify current password
                     $stmt = $pdo->prepare("SELECT password_hash FROM users WHERE id = ?");
@@ -133,7 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 }
 
-// Get current user data
+
 $user_data = [];
 try {
     $stmt = $pdo->prepare("
@@ -195,7 +195,7 @@ try {
             transition: margin-left 0.3s ease;
         }
 
-        /* Desktop specific styles for non-scrollable body, inner scrolling */
+
         @media (min-width: 992px) {
             body {
                 overflow: hidden;
@@ -293,7 +293,7 @@ try {
 
         <main class="dashboard-content">
 
-            <!-- Header (Fixed) -->
+
             <div class="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
                 <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center">
                     <i class="fas fa-user-cog text-success me-2"></i>
@@ -301,7 +301,7 @@ try {
                 </h1>
             </div>
 
-            <!-- Messages (Fixed) -->
+
             <?php if ($message): ?>
                 <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-3 flex-shrink-0" role="alert">
                     <i class="fas fa-check-circle me-2"></i>
@@ -318,10 +318,10 @@ try {
                 </div>
             <?php endif; ?>
 
-            <!-- Scrollable Area -->
+
             <div class="scrollable-wrapper custom-scrollbar pb-3">
                 <div class="row g-4">
-                    <!-- Profile Picture Upload Section -->
+
                     <div class="col-lg-4 col-md-5">
                         <div class="card h-100 shadow-sm border-0">
                             <div class="card-header bg-white">
@@ -332,7 +332,7 @@ try {
                             </div>
                             <div class="card-body text-center d-flex flex-column align-items-center justify-content-center">
                                 <form method="POST" enctype="multipart/form-data" id="profilePictureForm" class="w-100">
-                                    <!-- Current Profile Picture Display -->
+
                                     <div class="mb-4 profile-img-container">
                                         <?php if (isset($user_data['profile_picture']) && $user_data['profile_picture']): ?>
                                             <img src="../<?php echo htmlspecialchars($user_data['profile_picture']); ?>"
@@ -346,7 +346,7 @@ try {
                                         <?php endif; ?>
                                     </div>
 
-                                    <!-- File Upload Input -->
+
                                     <div class="mb-4 text-start">
                                         <label for="profile_picture" class="form-label text-muted small fw-semibold mb-1">Choose Image</label>
                                         <input type="file" class="form-control form-control-sm" id="profile_picture" name="profile_picture"
@@ -357,12 +357,12 @@ try {
                                         </div>
                                     </div>
 
-                                    <!-- Upload Button -->
+
                                     <button type="submit" class="btn btn-primary w-100 rounded-3 shadow-sm fw-medium">
                                         <i class="fas fa-upload me-2"></i> Upload Picture
                                     </button>
 
-                                    <!-- Hidden fields to maintain other form data -->
+
                                     <input type="hidden" name="first_name" value="<?php echo htmlspecialchars($user_data['first_name'] ?? ''); ?>">
                                     <input type="hidden" name="last_name" value="<?php echo htmlspecialchars($user_data['last_name'] ?? ''); ?>">
                                     <input type="hidden" name="email" value="<?php echo htmlspecialchars($user_data['email'] ?? ''); ?>">
@@ -372,10 +372,10 @@ try {
                         </div>
                     </div>
 
-                    <!-- Personal Information and Account Summary Section -->
+
                     <div class="col-lg-8 col-md-7 d-flex flex-column gap-4">
 
-                        <!-- Account Summary Card (Moved top) -->
+
                         <div class="card shadow-sm border-0 flex-shrink-0">
                             <div class="card-body">
                                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
@@ -402,7 +402,7 @@ try {
                             </div>
                         </div>
 
-                        <!-- Personal Information Form -->
+
                         <div class="card shadow-sm border-0 flex-grow-1">
                             <div class="card-header bg-white">
                                 <h6 class="mb-0 fw-bold text-dark d-flex align-items-center">
@@ -477,11 +477,11 @@ try {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Prevent body from scrolling
+
             document.body.style.overflow = 'hidden';
             document.documentElement.style.overflow = 'hidden';
 
-            // Smooth page transition effect
+
             document.body.style.opacity = '0';
             document.body.style.transition = 'opacity 0.3s ease-in-out';
             setTimeout(function() {
@@ -489,7 +489,7 @@ try {
             }, 50);
         });
 
-        // Smooth navigation effect for links
+
         document.querySelectorAll('a[href]').forEach(link => {
             link.addEventListener('click', function(e) {
                 if (this.href && !this.href.includes('#') && !this.target) {
@@ -502,7 +502,7 @@ try {
             });
         });
 
-        // Password confirmation validation
+
         document.getElementById('confirm_password').addEventListener('input', function() {
             const newPassword = document.getElementById('new_password').value;
             const confirmPassword = this.value;

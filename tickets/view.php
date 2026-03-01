@@ -263,7 +263,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status']) && in
                                             <div>
                                                 <strong><?php echo htmlspecialchars($comment['user_name']); ?></strong>
                                                 <span class="badge bg-<?php echo getRoleColor($comment['user_role']); ?> ms-2">
-                                                    <?php echo ucfirst(str_replace('_', ' ', $comment['user_role'])); ?>
+                                                    <?php echo getRoleDisplayName($comment['user_role']); ?>
                                                 </span>
                                                 <?php if ($comment['is_internal']): ?>
                                                     <span class="badge bg-warning ms-1">Internal</span>

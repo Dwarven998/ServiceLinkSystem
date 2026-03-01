@@ -588,6 +588,28 @@ function createBreadcrumb($items)
     return $breadcrumb;
 }
 /**
+ * Get display name for role (UI only; DB role unchanged)
+ * department_admin -> Admin, staff -> User
+ */
+function getRoleDisplayName($role)
+{
+    switch ($role) {
+        case 'department_admin':
+            return 'Admin';
+        case 'staff':
+            return 'User';
+        case 'superadmin':
+            return 'Super Admin';
+        case 'admin':
+            return 'Admin';
+        case 'user':
+            return 'User';
+        default:
+            return ucfirst(str_replace('_', ' ', $role ?? ''));
+    }
+}
+
+/**
  * Get role color for badges
  */
 function getRoleColor($role)

@@ -46,13 +46,9 @@ try {
 <body>
     <?php include 'includes/top_nav.php'; ?>
     
-    <div class="container-fluid">
-        <div class="row">
-            <!-- Sidebar -->
-            <?php include 'includes/sidebar.php'; ?>
-        
-            <!-- Main Content -->
-            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 dashboard-content">
+    <div class="container-fluid p-0">
+        <?php include 'includes/sidebar.php'; ?>
+        <main class="dashboard-content">
                 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
                     <h1 class="h2">
                         <i class="fas fa-comments text-success me-2"></i>
@@ -233,8 +229,7 @@ try {
                         </div>
                     </div>
                 </div>
-            </main>
-        </div>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
